@@ -6,6 +6,8 @@ export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 EVICT="$HOME/.local/libexec/fp-evict"
 CS="$HOME/Library/CloudStorage"
 LIST_LIMIT=40
+EVICT_JOBS=64     # concurrent evictions; each is a ~120ms wait on fileproviderd
+CHECK_JOBS=12     # concurrent `fileproviderctl evaluate` workers
 
 usage() {
 cat <<'HELPEOF'
@@ -36,6 +38,7 @@ EXAMPLES
 
 OPTIONS
   -a, --all     list: show every file instead of the 40 biggest
+  -j, --jobs N  purge: how many evictions to run at once (default 64)
   -h, --help    this help
 
 NOTES
@@ -70,9 +73,12 @@ human() {
 # A placeholder reports its full size via st_size but allocates no blocks,
 # so st_blocks is what tells us the file is really taking up disk.
 materialized() {
+  # Split on the first space, not on a delimiter character: filenames may
+  # legitimately contain "|", tabs, or anything else except "/" and NUL.
+  # %b is numeric, so the first space is always the real boundary.
   find "$1" -type f ! -name .DS_Store -print0 2>/dev/null \
-    | xargs -0 stat -f '%b|%N' 2>/dev/null \
-    | awk -F'|' '$1>0 {printf "%d\t%s\n", $1*512, $2}'
+    | xargs -0 stat -f '%b %N' 2>/dev/null \
+    | awk '{ b = $1 + 0; sub(/^[0-9]+ /, ""); if (b > 0) printf "%d\t%s\n", b * 512, $0 }'
 }
 
 # 0 = do NOT evict: pinned offline, or local edits not yet uploaded
@@ -85,11 +91,16 @@ die() { print -u2 -- "$@"; exit 1; }
 
 # ---------------------------------------------------------------- args
 
-cmd="" pat="" show_all=0
+cmd="" pat="" show_all=0 want_jobs=""
 for a in "$@"; do
+  if [[ $want_jobs == NEXT ]]; then
+    [[ $a == <-> ]] && (( a > 0 )) || die "--jobs needs a positive number"
+    EVICT_JOBS=$a; want_jobs=""; continue
+  fi
   case $a in
     -h|--help) usage; exit 0 ;;
     -a|--all)  show_all=1 ;;
+    -j|--jobs) want_jobs=NEXT ;;
     -*)        die "unknown option: $a  (try: drivecache --help)" ;;
     *)         if [[ -z $cmd ]]; then cmd=$a; else pat=$a; fi ;;
   esac
@@ -152,28 +163,47 @@ list)
   ;;
 
 purge)
-  local -a todo; local skipped=0
+  local -a cand
   for d in $domains; do
     local -a rows; rows=( ${(f)"$(materialized "$d" | sort -rn)"} )
-    local n=${#rows}
-    (( n == 0 )) && continue
-    local acct=$(account_name $d) i=0
-    for r in $rows; do
-      (( i++ ))
-      (( i % 25 == 0 )) && print -u2 -n $'\r'"checking $i/$n in $acct..."
-      local f=${r#*$'\t'}
-      if unsafe_p "$f"; then (( skipped++ )); continue; fi
-      todo+=("$f")
-    done
-    print -u2 $'\r'"checked $n file(s) in $acct.                    "
+    (( ${#rows} == 0 )) && continue
+    print -u2 -- "$(account_name $d): ${#rows} downloaded file(s)"
+    for r in $rows; do cand+=("${r#*$'\t'}"); done
   done
+  if (( ${#cand} == 0 )); then print -- "Nothing to free."; exit 0; fi
+
+  # Ask fileproviderd about each file. One `evaluate` costs ~15ms and is almost
+  # all waiting, so run a batch of workers; each writes its own findings to its
+  # own file, which keeps concurrent output from interleaving.
+  local workdir=$(mktemp -d)
+  export DC_WORKDIR=$workdir
+  print -u2 -n "checking ${#cand} file(s) for pinned / not-yet-uploaded... "
+  printf '%s\n' "${cand[@]}" | tr '\n' '\0' | xargs -0 -P $CHECK_JOBS -n 40 zsh -c '
+      for f in "$@"; do
+        /usr/bin/fileproviderctl evaluate "$f" 2>/dev/null \
+          | /usr/bin/grep -qE "isKeepDownloaded = 1;|isUploaded = 0;|isUploading = 1;" \
+          && print -r -- "$f" >> "$DC_WORKDIR/$$.skip"
+      done' _
+  local -a skip; skip=()
+  if [[ -n $(print -rn -- "$workdir"/*.skip(N)) ]]; then
+    skip=( ${(f)"$(cat "$workdir"/*.skip(N))"} )
+  fi
+  rm -rf "$workdir"
+  print -u2 -- "done."
+
+  local -A held; local f
+  for f in $skip; do held[$f]=1; done
+  local -a todo
+  for f in $cand; do (( ${+held[$f]} )) || todo+=("$f"); done
+
   if (( ${#todo} == 0 )); then
     print -- "Nothing to free."
-    (( skipped )) && print -- "($skipped file(s) held back: pinned offline, or still uploading)"
+    (( ${#skip} )) && print -- "(${#skip} file(s) held back: pinned offline, or still uploading)"
     exit 0
   fi
-  printf '%s\0' "${todo[@]}" | xargs -0 "$EVICT"
-  (( skipped )) && print -- "$skipped file(s) left alone: pinned offline, or still uploading."
+  print -u2 -- "evicting ${#todo} file(s)..."
+  printf '%s\n' "${todo[@]}" | tr '\n' '\0' | xargs -0 "$EVICT" -j $EVICT_JOBS
+  (( ${#skip} )) && print -- "${#skip} file(s) left alone: pinned offline, or still uploading."
   ;;
 
 *)
