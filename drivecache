@@ -1,0 +1,68 @@
+#!/bin/zsh
+# drivecache - inspect and reclaim local disk used by cloud-storage providers
+# (Google Drive, Proton Drive, iCloud...) mounted under ~/Library/CloudStorage.
+#
+# Files there are placeholders until opened; opening one downloads ("materializes")
+# it and it stays on disk until macOS decides to evict it. This forces that eviction.
+# Files explicitly marked "Available offline" (pinned) are ALWAYS skipped.
+#
+#   drivecache status          show on-disk usage per account
+#   drivecache list [pattern]  list files currently taking up disk
+#   drivecache purge [pattern] evict them (files stay in the cloud, redownload on open)
+#
+# pattern = substring of the account folder name, e.g. "sobathape"
+
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin
+EVICT="$HOME/.local/libexec/fp-evict"
+CS="$HOME/Library/CloudStorage"
+cmd=${1:-status}
+pat=${2:-}
+
+domains=()
+for d in "$CS"/*(N/); do
+  [[ -n $pat && ${d:t} != *$pat* ]] && continue
+  domains+=("$d")
+done
+(( ${#domains} )) || { print -u2 "no accounts under $CS matching '${pat:-*}'"; exit 1 }
+
+# emit "bytes<TAB>path" for every file with real blocks on disk
+materialized() {
+  find "$1" -type f -print0 2>/dev/null \
+    | xargs -0 stat -f '%b|%N' 2>/dev/null \
+    | awk -F'|' '$1>0 {printf "%d\t%s\n", $1*512, $2}'
+}
+
+unsafe_p() {  # 0 = do NOT evict: pinned offline, or local edits not yet uploaded
+  fileproviderctl evaluate "$1" 2>/dev/null | grep -qE 'isKeepDownloaded = 1;|isUploaded = 0;|isUploading = 1;'
+}
+
+case $cmd in
+status)
+  printf '%10s  %7s  %s\n' 'ON DISK' 'FILES' 'ACCOUNT'
+  for d in $domains; do
+    materialized "$d" | awk -F'\t' -v n="${d:t}" \
+      '{s+=$1; c++} END {printf "%9.2fG  %7d  %s\n", s/1073741824, c, n}'
+  done
+  ;;
+list)
+  for d in $domains; do
+    materialized "$d" | sort -rn | awk -F'\t' '{printf "%8.1f MB  %s\n", $1/1048576, $2}'
+  done
+  ;;
+purge)
+  tmp=$(mktemp); trap 'rm -f "$tmp"' EXIT
+  kept=0
+  for d in $domains; do
+    materialized "$d" | sort -rn | while IFS=$'\t' read -r bytes path; do
+      [[ ${path:t} == .DS_Store ]] && continue
+      if unsafe_p "$path"; then kept=$((kept+1)); continue; fi
+      printf '%s\0' "$path" >> "$tmp"
+    done
+  done
+  [[ -s $tmp ]] || { print "nothing to evict"; exit 0 }
+  xargs -0 "$EVICT" < "$tmp" 2>/dev/null
+  (( kept )) && print "skipped $kept file(s): pinned offline, or not fully uploaded"
+  ;;
+*)
+  print -u2 "usage: drivecache {status|list|purge} [account-pattern]"; exit 2 ;;
+esac
