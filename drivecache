@@ -1,68 +1,181 @@
 #!/bin/zsh
-# drivecache - inspect and reclaim local disk used by cloud-storage providers
-# (Google Drive, Proton Drive, iCloud...) mounted under ~/Library/CloudStorage.
-#
-# Files there are placeholders until opened; opening one downloads ("materializes")
-# it and it stays on disk until macOS decides to evict it. This forces that eviction.
-# Files explicitly marked "Available offline" (pinned) are ALWAYS skipped.
-#
-#   drivecache status          show on-disk usage per account
-#   drivecache list [pattern]  list files currently taking up disk
-#   drivecache purge [pattern] evict them (files stay in the cloud, redownload on open)
-#
-# pattern = substring of the account folder name, e.g. "sobathape"
+# drivecache - reclaim disk space used by cloud-storage files on macOS.
+# See README.md, or run `drivecache --help`.
 
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 EVICT="$HOME/.local/libexec/fp-evict"
 CS="$HOME/Library/CloudStorage"
-cmd=${1:-status}
-pat=${2:-}
+LIST_LIMIT=40
 
-domains=()
-for d in "$CS"/*(N/); do
-  [[ -n $pat && ${d:t} != *$pat* ]] && continue
-  domains+=("$d")
-done
-(( ${#domains} )) || { print -u2 "no accounts under $CS matching '${pat:-*}'"; exit 1 }
+usage() {
+cat <<'HELPEOF'
+drivecache - reclaim disk space used by cloud-storage files on macOS
 
-# emit "bytes<TAB>path" for every file with real blocks on disk
+  Files in ~/Library/CloudStorage are placeholders until you open one.
+  Opening it downloads the whole file, which then sits on disk until macOS
+  decides to clear it. This drops those downloads on demand.
+
+COMMANDS
+  drivecache accounts            List your cloud accounts (use these as ACCOUNT)
+  drivecache status  [ACCOUNT]   How much disk each account is using
+  drivecache list    [ACCOUNT]   Which files are using it, biggest first
+  drivecache purge   [ACCOUNT]   Drop the downloads (files stay in the cloud)
+
+ACCOUNT
+  The account to act on, e.g. example@gmail.com
+  Any part of the name works, so `example` matches example@gmail.com too.
+  Leave it out to act on every account at once.
+  Run `drivecache accounts` to see what you can put here.
+
+EXAMPLES
+  drivecache accounts                    # what accounts do I have?
+  drivecache status                      # who is using my disk?
+  drivecache list  example@gmail.com     # what exactly is using it?
+  drivecache purge example@gmail.com     # free that account's space
+  drivecache purge                       # free all of them
+
+OPTIONS
+  -a, --all     list: show every file instead of the 40 biggest
+  -h, --help    this help
+
+NOTES
+  Nothing is deleted from the cloud - files re-download when you open them.
+  purge always skips files marked "Available offline", and files that
+  have not finished uploading yet.
+
+  iCloud Drive is not covered; it lives elsewhere on disk. Use icloud-tools:
+  https://github.com/icanhasjonas/icloud-tools
+HELPEOF
+}
+
+# ---------------------------------------------------------------- helpers
+
+# "GoogleDrive-example@gmail.com" -> "example@gmail.com"
+account_name() { local n=${1:t}; n=${n#*-}; print -r -- "${n%-folder}"; }
+# "GoogleDrive-example@gmail.com" -> "Google Drive"
+provider_name() { print -r -- "${${1:t}%%-*}" | sed 's/\([a-z]\)\([A-Z]\)/\1 \2/g'; }
+
+# bytes -> "5.60G" / "812M" / "34.2M" / "6.1K" / "12B"
+# Pure zsh arithmetic: printf is a builtin, so this forks nothing per line.
+human() {
+  local -F b=$1
+  if   (( b >= 1073741824 )); then printf '%.2fG' $(( b / 1073741824.0 ))
+  elif (( b >= 1048576 ));    then printf '%.1fM' $(( b / 1048576.0 ))
+  elif (( b >= 1024 ));       then printf '%.1fK' $(( b / 1024.0 ))
+  else                             printf '%dB'   $1
+  fi
+}
+
+# every file with real blocks allocated, as "bytes<TAB>path".
+# A placeholder reports its full size via st_size but allocates no blocks,
+# so st_blocks is what tells us the file is really taking up disk.
 materialized() {
-  find "$1" -type f -print0 2>/dev/null \
+  find "$1" -type f ! -name .DS_Store -print0 2>/dev/null \
     | xargs -0 stat -f '%b|%N' 2>/dev/null \
     | awk -F'|' '$1>0 {printf "%d\t%s\n", $1*512, $2}'
 }
 
-unsafe_p() {  # 0 = do NOT evict: pinned offline, or local edits not yet uploaded
-  fileproviderctl evaluate "$1" 2>/dev/null | grep -qE 'isKeepDownloaded = 1;|isUploaded = 0;|isUploading = 1;'
+# 0 = do NOT evict: pinned offline, or local edits not yet uploaded
+unsafe_p() {
+  fileproviderctl evaluate "$1" 2>/dev/null \
+    | grep -qE 'isKeepDownloaded = 1;|isUploaded = 0;|isUploading = 1;'
 }
 
+die() { print -u2 -- "$@"; exit 1; }
+
+# ---------------------------------------------------------------- args
+
+cmd="" pat="" show_all=0
+for a in "$@"; do
+  case $a in
+    -h|--help) usage; exit 0 ;;
+    -a|--all)  show_all=1 ;;
+    -*)        die "unknown option: $a  (try: drivecache --help)" ;;
+    *)         if [[ -z $cmd ]]; then cmd=$a; else pat=$a; fi ;;
+  esac
+done
+[[ -z $cmd ]] && { usage; exit 0 }
+
+[[ -d $CS ]] || die "no cloud accounts found: $CS does not exist"
+all_domains=("$CS"/*(N/))
+(( ${#all_domains} )) || die "no cloud accounts found under $CS"
+
+domains=()
+for d in $all_domains; do
+  [[ -n $pat && ${(L)${d:t}} != *${(L)pat}* ]] && continue
+  domains+=("$d")
+done
+if (( ! ${#domains} )); then
+  print -u2 -- "no account matches \"$pat\". Your accounts are:"
+  for d in $all_domains; do print -u2 -- "  $(account_name $d)"; done
+  exit 1
+fi
+
+# ---------------------------------------------------------------- commands
+
 case $cmd in
+
+accounts)
+  printf '%-34s %s\n' 'ACCOUNT' 'PROVIDER'
+  for d in $all_domains; do
+    printf '%-34s %s\n' "$(account_name $d)" "$(provider_name $d)"
+  done
+  print
+  print -- "Pass any of these to status, list or purge:"
+  print -- "  drivecache purge $(account_name ${all_domains[1]})"
+  ;;
+
 status)
-  printf '%10s  %7s  %s\n' 'ON DISK' 'FILES' 'ACCOUNT'
+  printf '%-34s %8s  %s\n' 'ACCOUNT' 'ON DISK' 'FILES'
   for d in $domains; do
-    materialized "$d" | awk -F'\t' -v n="${d:t}" \
-      '{s+=$1; c++} END {printf "%9.2fG  %7d  %s\n", s/1073741824, c, n}'
+    local line=$(materialized "$d" | awk -F'\t' '{s+=$1; c++} END {printf "%d %d", s+0, c+0}')
+    printf '%-34s %8s  %d\n' "$(account_name $d)" "$(human ${line%% *})" "${line##* }"
   done
   ;;
+
 list)
   for d in $domains; do
-    materialized "$d" | sort -rn | awk -F'\t' '{printf "%8.1f MB  %s\n", $1/1048576, $2}'
-  done
-  ;;
-purge)
-  tmp=$(mktemp); trap 'rm -f "$tmp"' EXIT
-  kept=0
-  for d in $domains; do
-    materialized "$d" | sort -rn | while IFS=$'\t' read -r bytes path; do
-      [[ ${path:t} == .DS_Store ]] && continue
-      if unsafe_p "$path"; then kept=$((kept+1)); continue; fi
-      printf '%s\0' "$path" >> "$tmp"
+    # Held in an array rather than a temp file: no cleanup to get wrong.
+    local -a rows; rows=( ${(f)"$(materialized "$d" | sort -rn)"} )
+    local n=${#rows} total=0
+    for r in $rows; do (( total += ${r%%$'\t'*} )); done
+    print -- "$(account_name $d) - $(human $total) across $n file(s)"
+    if (( n == 0 )); then print; continue; fi
+    local shown=$n
+    (( show_all )) || (( n <= LIST_LIMIT )) || shown=$LIST_LIMIT
+    for r in ${rows[1,$shown]}; do
+      printf '  %8s  %s\n' "$(human ${r%%$'\t'*})" "${${r#*$'\t'}#$d/}"
     done
+    (( shown < n )) && print -- "  ... and $((n - shown)) smaller file(s)  (--all to show)"
+    print
   done
-  [[ -s $tmp ]] || { print "nothing to evict"; exit 0 }
-  xargs -0 "$EVICT" < "$tmp" 2>/dev/null
-  (( kept )) && print "skipped $kept file(s): pinned offline, or not fully uploaded"
   ;;
+
+purge)
+  local -a todo; local skipped=0
+  for d in $domains; do
+    local -a rows; rows=( ${(f)"$(materialized "$d" | sort -rn)"} )
+    local n=${#rows}
+    (( n == 0 )) && continue
+    local acct=$(account_name $d) i=0
+    for r in $rows; do
+      (( i++ ))
+      (( i % 25 == 0 )) && print -u2 -n $'\r'"checking $i/$n in $acct..."
+      local f=${r#*$'\t'}
+      if unsafe_p "$f"; then (( skipped++ )); continue; fi
+      todo+=("$f")
+    done
+    print -u2 $'\r'"checked $n file(s) in $acct.                    "
+  done
+  if (( ${#todo} == 0 )); then
+    print -- "Nothing to free."
+    (( skipped )) && print -- "($skipped file(s) held back: pinned offline, or still uploading)"
+    exit 0
+  fi
+  printf '%s\0' "${todo[@]}" | xargs -0 "$EVICT"
+  (( skipped )) && print -- "$skipped file(s) left alone: pinned offline, or still uploading."
+  ;;
+
 *)
-  print -u2 "usage: drivecache {status|list|purge} [account-pattern]"; exit 2 ;;
+  die "unknown command: $cmd  (try: drivecache --help)" ;;
 esac

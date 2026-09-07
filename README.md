@@ -10,12 +10,14 @@ Finder's "Remove Download" works one selection at a time. `drivecache` applies
 it across a whole account.
 
 ```sh
-drivecache status              # on-disk usage per account
-drivecache list [pattern]      # what's taking up space, largest first
-drivecache purge [pattern]     # drop it
+drivecache accounts                    # list your accounts
+drivecache status                      # how much disk each one is using
+drivecache list  example@gmail.com     # which files are using it
+drivecache purge example@gmail.com     # drop them
 ```
 
-`pattern` is any substring of the account folder name, e.g. `drivecache purge work`.
+The account argument is any part of an account name, so `example` works too.
+Leave it out to act on every account. `drivecache --help` has the rest.
 
 Files stay in the cloud and re-download on next open. `purge` skips anything
 pinned as "Available offline" or not yet fully uploaded.
