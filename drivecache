@@ -21,12 +21,11 @@ COMMANDS
   drivecache accounts            List your cloud accounts (use these as ACCOUNT)
   drivecache status  [ACCOUNT]   How much disk each account is using
   drivecache list    [ACCOUNT]   Which files are using it, biggest first
-  drivecache purge   [ACCOUNT]   Drop the downloads (files stay in the cloud)
+  drivecache purge    ACCOUNT    Drop the downloads (files stay in the cloud)
 
 ACCOUNT
   The account to act on, e.g. example@gmail.com
   Any part of the name works, so `example` matches example@gmail.com too.
-  Leave it out to act on every account at once.
   Run `drivecache accounts` to see what you can put here.
 
 EXAMPLES
@@ -34,12 +33,13 @@ EXAMPLES
   drivecache status                      # who is using my disk?
   drivecache list  example@gmail.com     # what exactly is using it?
   drivecache purge example@gmail.com     # free that account's space
-  drivecache purge                       # free all of them
+  drivecache purge --all                 # free every account at once
 
 OPTIONS
-  -a, --all     list: show every file instead of the 40 biggest
-  -j, --jobs N  purge: how many evictions to run at once (default 64)
   -h, --help    this help
+
+  Each command has its own options. Run `drivecache COMMAND --help` to
+  see them, e.g. `drivecache list --help` or `drivecache purge --help`.
 
 NOTES
   Nothing is deleted from the cloud - files re-download when you open them.
@@ -48,6 +48,94 @@ NOTES
 
   iCloud Drive is not covered; it lives elsewhere on disk. Use icloud-tools:
   https://github.com/icanhasjonas/icloud-tools
+HELPEOF
+}
+
+usage_accounts() {
+cat <<'HELPEOF'
+drivecache accounts - list your cloud accounts
+
+USAGE
+  drivecache accounts
+
+  Prints every account under ~/Library/CloudStorage, with the provider it
+  belongs to. Those names are what you pass to status, list and purge.
+
+OPTIONS
+  -h, --help    this help
+HELPEOF
+}
+
+usage_status() {
+cat <<'HELPEOF'
+drivecache status - how much disk each account is using
+
+USAGE
+  drivecache status [ACCOUNT]
+
+  With no ACCOUNT, every account is shown. Reading only, nothing changes.
+
+ACCOUNT
+  Any part of an account name, so `example` matches example@gmail.com.
+  Run `drivecache accounts` to see what you can put here.
+
+OPTIONS
+  -h, --help    this help
+HELPEOF
+}
+
+usage_list() {
+cat <<'HELPEOF'
+drivecache list - which downloaded files are using the disk
+
+USAGE
+  drivecache list [ACCOUNT] [-a]
+
+  Files are listed biggest first. Only the 40 biggest are shown unless you
+  pass --all. With no ACCOUNT, every account is listed. Reading only.
+
+ACCOUNT
+  Any part of an account name, so `example` matches example@gmail.com.
+  Run `drivecache accounts` to see what you can put here.
+
+OPTIONS
+  -a, --all     show every file, not just the 40 biggest
+  -h, --help    this help
+
+EXAMPLES
+  drivecache list                        # every account, 40 biggest each
+  drivecache list example@gmail.com      # just that account
+  drivecache list example --all          # and every file it has
+HELPEOF
+}
+
+usage_purge() {
+cat <<'HELPEOF'
+drivecache purge - drop downloaded files (they stay in the cloud)
+
+USAGE
+  drivecache purge ACCOUNT
+  drivecache purge --all
+
+  An ACCOUNT or --all is required: purging every account at once is a big
+  enough thing to ask for on purpose. Files re-download when you open them.
+
+  Skipped automatically: anything marked "Available offline", and anything
+  with local changes that have not finished uploading.
+
+ACCOUNT
+  Any part of an account name, so `example` matches example@gmail.com.
+  Run `drivecache accounts` to see what you can put here.
+
+OPTIONS
+  -a, --all     purge every account, not just one
+  -j, --jobs N  how many evictions to run at once (default 64)
+  -h, --help    this help
+
+EXAMPLES
+  drivecache purge example@gmail.com     # free that account's space
+  drivecache purge --all                 # free every account at once
+  drivecache purge example --jobs 16     # go easier on fileproviderd
 HELPEOF
 }
 
@@ -90,22 +178,67 @@ unsafe_p() {
 die() { print -u2 -- "$@"; exit 1; }
 
 # ---------------------------------------------------------------- args
+#
+# Flags belong to a command, not to the tool: -a means "every file" to list
+# and "every account" to purge. So parse first, then check what the command
+# we ended up with actually accepts.
 
-cmd="" pat="" show_all=0 want_jobs=""
+cmd="" pat="" opt_all=0 opt_jobs=0 want_help=0 want_jobs=""
 for a in "$@"; do
   if [[ $want_jobs == NEXT ]]; then
     [[ $a == <-> ]] && (( a > 0 )) || die "--jobs needs a positive number"
-    EVICT_JOBS=$a; want_jobs=""; continue
+    EVICT_JOBS=$a; opt_jobs=1; want_jobs=""; continue
   fi
   case $a in
-    -h|--help) usage; exit 0 ;;
-    -a|--all)  show_all=1 ;;
+    -h|--help) want_help=1 ;;
+    -a|--all)  opt_all=1 ;;
     -j|--jobs) want_jobs=NEXT ;;
     -*)        die "unknown option: $a  (try: drivecache --help)" ;;
-    *)         if [[ -z $cmd ]]; then cmd=$a; else pat=$a; fi ;;
+    *)         if [[ -z $cmd ]]; then cmd=$a
+               elif [[ -z $pat ]]; then pat=$a
+               else die "too many arguments: $a  (try: drivecache --help)"; fi ;;
   esac
 done
-[[ -z $cmd ]] && { usage; exit 0 }
+[[ $want_jobs == NEXT ]] && die "--jobs needs a positive number"
+
+if (( want_help )) || [[ -z $cmd ]]; then
+  case $cmd in
+    accounts) usage_accounts ;;
+    status)   usage_status ;;
+    list)     usage_list ;;
+    purge)    usage_purge ;;
+    "")       usage ;;
+    *)        die "unknown command: $cmd  (try: drivecache --help)" ;;
+  esac
+  exit 0
+fi
+
+case $cmd in
+  accounts|status|list|purge) ;;
+  *) die "unknown command: $cmd  (try: drivecache --help)" ;;
+esac
+
+opt_for() { die "drivecache $cmd has no $1 option  (try: drivecache $cmd --help)"; }
+(( opt_all ))  && [[ $cmd != (list|purge) ]] && opt_for --all
+(( opt_jobs )) && [[ $cmd != purge ]]        && opt_for --jobs
+[[ -n $pat && $cmd == accounts ]] && die "drivecache accounts takes no account  (try: drivecache accounts --help)"
+
+# purge is the one command that changes things, so it will not guess at scope.
+if [[ $cmd == purge ]]; then
+  if [[ -n $pat ]] && (( opt_all )); then
+    die "purge takes an account or --all, not both  (try: drivecache purge --help)"
+  fi
+  if [[ -z $pat ]] && (( ! opt_all )); then
+    print -u2 -- "drivecache purge needs to know what to purge."
+    print -u2 --
+    print -u2 -- "  drivecache purge ACCOUNT     one account, e.g. example@gmail.com"
+    print -u2 -- "  drivecache purge --all       every account at once"
+    print -u2 --
+    print -u2 -- "Run \`drivecache accounts\` to see your accounts, or"
+    print -u2 -- "\`drivecache purge --help\` for the rest."
+    exit 2
+  fi
+fi
 
 [[ -d $CS ]] || die "no cloud accounts found: $CS does not exist"
 all_domains=("$CS"/*(N/))
@@ -153,7 +286,7 @@ list)
     print -- "$(account_name $d) - $(human $total) across $n file(s)"
     if (( n == 0 )); then print; continue; fi
     local shown=$n
-    (( show_all )) || (( n <= LIST_LIMIT )) || shown=$LIST_LIMIT
+    (( opt_all )) || (( n <= LIST_LIMIT )) || shown=$LIST_LIMIT
     for r in ${rows[1,$shown]}; do
       printf '  %8s  %s\n' "$(human ${r%%$'\t'*})" "${${r#*$'\t'}#$d/}"
     done

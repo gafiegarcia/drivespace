@@ -14,10 +14,16 @@ drivecache accounts                    # list your accounts
 drivecache status                      # how much disk each one is using
 drivecache list  example@gmail.com     # which files are using it
 drivecache purge example@gmail.com     # drop them
+drivecache purge --all                 # ...for every account at once
 ```
 
 The account argument is any part of an account name, so `example` works too.
-Leave it out to act on every account. `drivecache --help` has the rest.
+`accounts`, `status` and `list` cover every account when you leave it out;
+`purge` does not — it wants an account or an explicit `--all`, so you cannot
+wipe every download by typing one word too few.
+
+`drivecache --help` lists the commands, and each command explains its own
+options: `drivecache list --help`, `drivecache purge --help`, and so on.
 
 Files stay in the cloud and re-download on next open. `purge` skips anything
 pinned as "Available offline" or not yet fully uploaded.
