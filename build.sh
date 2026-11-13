@@ -1,8 +1,9 @@
 #!/bin/zsh
-# Build fp-evict and install both tools into ~/.local/{bin,libexec}.
+# Build drivecache and install it into ~/.local/bin.
 set -e
 cd "${0:A:h}"
-mkdir -p "$HOME/.local/bin" "$HOME/.local/libexec"
-swiftc -O -o "$HOME/.local/libexec/fp-evict" fp-evict.swift
-install -m 755 drivecache "$HOME/.local/bin/drivecache"
-echo "installed: ~/.local/bin/drivecache  ~/.local/libexec/fp-evict"
+mkdir -p "$HOME/.local/bin"
+swiftc -O -o "$HOME/.local/bin/drivecache" drivecache.swift
+# fp-evict was a separate helper before 2.0; drivecache does its job now.
+rm -f "$HOME/.local/libexec/fp-evict"
+echo "installed: ~/.local/bin/drivecache   (run \`drivecache\` to start)"
