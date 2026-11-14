@@ -38,15 +38,18 @@ account or an explicit `--all`. (`purge` still works as an alias for `free`.)
 
 ## Finding what you kept offline
 
-Files marked "Make available offline" (Google Drive) or "Keep Downloaded"
-(Finder, Proton Drive) are never freed. `drivecache offline` lists them,
+Files you marked "Make available offline" (Google Drive) or "Make Available
+Offline" (Proton Drive) are never freed. `drivecache offline` lists them,
 rolled up to the folder where the setting was switched on, biggest first — so
 you can find a forgotten pin deep in a big Drive. drivecache cannot switch
 the setting off (macOS gives outside tools no way to); do that in Finder's
-right-click menu ("Make available online only" in Google Drive, untick
-"Keep Downloaded" elsewhere), then run `drivecache free`. Google Drive also
-refuses to free a pinned file itself — even Finder's "Remove Download" fails
-on one — so the setting has to be switched off first either way.
+right-click menu — "Make available online only" in Google Drive, "Online
+Only (Free Up Space)" in Proton Drive — then run `drivecache free`.
+
+The two apps differ here. Google Drive refuses to free a pinned file even if
+asked (Finder's own "Remove Download" fails on one). Proton Drive does not:
+its menu offers "Online Only" on pinned files too. So on Proton, drivecache's
+own check is what keeps your pinned files on disk.
 
 ## The states a cloud file can be in
 
@@ -54,7 +57,7 @@ on one — so the setting has to be switched off first either way.
 | --- | --- | --- |
 | **online-only** | In the cloud; a placeholder that takes no space. | Nothing to do — not listed. |
 | **downloaded** | A full copy is on this Mac because something opened it. | Turns it back into online-only. |
-| **kept offline** | Downloaded, and you asked for it to stay: Google Drive's "Make available offline", Finder / Proton Drive's "Keep Downloaded" — on the file or a folder above it. | Left alone. |
+| **kept offline** | Downloaded, and you asked for it to stay: "Make available offline" in Google Drive or Proton Drive, on the file or a folder above it. | Left alone. |
 | **not synced** | The cloud doesn't have this version yet (uploading, offline, or never uploaded). This copy may be the only one. | Left alone. |
 | **downloading** / **unknown** | Mid-download, or macOS wouldn't say. | Left alone. |
 
@@ -90,7 +93,7 @@ Checked on macOS 27.2. "Verified" means it was run against real files here.
 | Service | Scan + states | `free` | "Kept offline" detection | Status |
 | --- | --- | --- | --- | --- |
 | Google Drive — Stream files | verified | verified | verified on a pinned file and a pinned folder | **Stable** |
-| Proton Drive | verified | not yet run on a real file | written from Proton's own menu rules, not yet seen on a real pinned file | **Experimental** |
+| Proton Drive | verified | not yet run on a real file | verified on a pinned file; a pinned folder not yet seen | **Experimental** until `free` is seen working |
 | Google Drive — Mirror files | untested | nothing to free by design | — | **Experimental** (detect and leave alone) |
 | OneDrive, Dropbox, Box, others | untested | untested | not recognised | **Experimental** |
 

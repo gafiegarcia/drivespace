@@ -144,8 +144,8 @@ THE STATES A CLOUD FILE CAN BE IN
                  -> This is what `drivecache free` turns back into online-only.
 
   kept offline   Downloaded, and you asked for it to stay: "Make available
-                 offline" in Google Drive, "Keep Downloaded" in Finder or
-                 Proton Drive, on the file or on a folder above it.
+                 offline" in Google Drive or Proton Drive (or "Keep
+                 Downloaded" in other apps), on the file or a folder above it.
                  -> Always left alone. Turn the setting off first to free it.
 
   not synced     The cloud does not have this version yet: still uploading,
@@ -293,6 +293,9 @@ func quickState(_ path: String) -> FileState? {
 ///                   Seen on macOS 27.2: a Google-pinned file still reports
 ///                   isKeepDownloaded = 0, so this marker is the only signal.
 ///   Proton Drive    keep_downloaded = 1 / inherit_keep_downloaded = 1
+///                   (seen on macOS 27.2 with isKeepDownloaded = 0, like Google.
+///                   Unlike Google, Proton still allows evicting a pinned file,
+///                   so this check is the only thing protecting it.)
 let pinMarkers = ["isKeepDownloaded = 1;", "ACTION_UNPIN\" = 1;", "ACTION_UNPIN = 1;",
                   "keep_downloaded\" = 1;", "keep_downloaded = 1;"]   // also matches inherit_keep_downloaded
 
@@ -375,7 +378,8 @@ func printOffline(_ a: Account) {
 let offlineHint = """
 To free these, switch the setting off yourself - drivecache cannot do it for you:
   Google Drive   right-click the item in Finder > "Make available online only"
-  Proton Drive / Finder   right-click > untick "Keep Downloaded"
+  Proton Drive   right-click the item in Finder > "Online Only (Free Up Space)"
+  Other apps     switch off "Keep Downloaded" / "Available offline"
 Then run `drivecache free`.
 """
 
