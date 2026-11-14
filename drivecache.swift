@@ -751,15 +751,15 @@ ACCOUNT
   Any part of an account name: `example` matches example@gmail.com.
 
 OPTIONS
-  -a, --all        list: show every file (default: the 40 biggest)
-                   free: every account
-  -n, --dry-run    free: show what would be freed, change nothing
-  -t, --trash      free: only files you already deleted (still in the trash)
-      --all-matches  free: ACCOUNT may match several accounts; free them all
-                     without asking (one match never asks)
-  -j, --jobs N     free: how many files to work on at once (default 32)
-  -h, --help       this help
-      --version    print the version
+  -a, --all            list: show every file (default: the 40 biggest)
+                       free: every account
+  -y, --all-matches    free: ACCOUNT may match several accounts; free them
+                       all without asking (one match never asks)
+  -n, --dry-run        free: show what would be freed, change nothing
+  -t, --trash          free: only files you already deleted (in the trash)
+  -j, --jobs N         free: how many files to work on at once (default 32)
+  -h, --help           this help
+      --version        print the version
 
 SAFETY
   free only touches files macOS confirms are fully uploaded. Files kept
