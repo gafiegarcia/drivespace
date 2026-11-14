@@ -289,7 +289,9 @@ func quickState(_ path: String) -> FileState? {
 /// Ask fileproviderd for the provider's own view of the file. This is the only
 /// place a provider's private "keep offline" marker is visible:
 ///   macOS / Finder  isKeepDownloaded = 1
-///   Google Drive    ACTION_UNPIN = 1   (the menu offers "remove offline access")
+///   Google Drive    ACTION_UNPIN = 1   (the menu offers "remove offline access").
+///                   Seen on macOS 27.2: a Google-pinned file still reports
+///                   isKeepDownloaded = 0, so this marker is the only signal.
 ///   Proton Drive    keep_downloaded = 1 / inherit_keep_downloaded = 1
 let pinMarkers = ["isKeepDownloaded = 1;", "ACTION_UNPIN\" = 1;", "ACTION_UNPIN = 1;",
                   "keep_downloaded\" = 1;", "keep_downloaded = 1;"]   // also matches inherit_keep_downloaded
