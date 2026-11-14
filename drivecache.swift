@@ -18,7 +18,7 @@
 
 import Foundation
 
-let toolVersion = "2.2"
+let toolVersion = "2.3"
 
 // MARK: - Small utilities
 
@@ -654,7 +654,6 @@ func pickAccount(_ accounts: [Account], verb: String, allLabel: String?) -> [Acc
 }
 
 func interactive() {
-    signal(SIGINT) { _ in Term.restore(); _ = "\n".withCString { write(STDOUT_FILENO, $0, 1) }; _exit(130) }
     out(bold("drivecache") + dim("  —  get disk space back from your cloud folders"))
     out(dim("Nothing is ever deleted: freed files stay in the cloud and download again when opened."))
     out()
@@ -756,6 +755,7 @@ OPTIONS
                    free: every account
   -n, --dry-run    free: show what would be freed, change nothing
   -t, --trash      free: only files you already deleted (still in the trash)
+  -y, --yes        free: go ahead even if ACCOUNT matches several accounts
   -j, --jobs N     free: how many files to work on at once (default 32)
   -h, --help       this help
       --version    print the version
@@ -769,10 +769,11 @@ SAFETY
 """
 
 func main() {
+    signal(SIGINT) { _ in Term.restore(); _ = "\n".withCString { write(STDOUT_FILENO, $0, 1) }; _exit(130) }
     // Rule 3: this process must never cause a download.
     _ = setiopolicy_np(3 /* IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES */, 0 /* process */, 1 /* off */)
 
-    var cmd = "", pattern = "", all = false, dryRun = false, trashOnly = false, jobs = 32
+    var cmd = "", pattern = "", all = false, dryRun = false, trashOnly = false, yes = false, jobs = 32
     var args = Array(CommandLine.arguments.dropFirst())
     while !args.isEmpty {
         let a = args.removeFirst()
@@ -782,6 +783,7 @@ func main() {
         case "-a", "--all": all = true
         case "-n", "--dry-run": dryRun = true
         case "-t", "--trash": trashOnly = true
+        case "-y", "--yes": yes = true
         case "-j", "--jobs":
             guard let v = args.first, let n = Int(v), n > 0 else { die("--jobs needs a positive number", code: 2) }
             jobs = min(n, 64); args.removeFirst()
@@ -802,6 +804,7 @@ func main() {
     if cmd == "states" { out(statesText); return }
     if dryRun && cmd != "free" { die("--dry-run only applies to free", code: 2) }
     if trashOnly && cmd != "free" { die("--trash only applies to free", code: 2) }
+    if yes && cmd != "free" { die("--yes only applies to free", code: 2) }
     if all && !["list", "free"].contains(cmd) { die("drivecache \(cmd) has no --all option", code: 2) }
     if cmd == "free" {
         if !pattern.isEmpty && all { die("free takes an account or --all, not both", code: 2) }
@@ -852,6 +855,24 @@ func main() {
         if todo.isEmpty {
             out("Nothing to free." + (held > 0 ? " (\(plural(held, "file")) on disk kept offline or not synced yet — left alone.)" : ""))
             return
+        }
+        // A partial name can match more than one account ("gmail" matches every
+        // Gmail address). Say which, and do not go ahead on a guess.
+        if !pattern.isEmpty && accounts.count > 1 {
+            out("\"\(pattern)\" matches \(accounts.count) accounts:")
+            for a in accounts {
+                let n = todo.filter { $0.path.hasPrefix(a.dir + "/") }
+                out("  " + padRight(a.title, 48) + dim("\(human(n.reduce(0) { $0 + $1.bytes })) to free"))
+            }
+            out()
+            if !dryRun && !yes {
+                guard inIsTTY && outIsTTY else {
+                    die("Not freeing: use one account's full name, --all, or add --yes to confirm.", code: 2)
+                }
+                guard choose("Free all \(accounts.count) accounts?", [("Yes, free \(human(bytes))", ""), ("No, cancel", "")]) == 0 else {
+                    out("Nothing was changed."); return
+                }
+            }
         }
         if dryRun {
             for e in todo { out(padLeft(human(e.bytes), 10) + "  " + e.path) }
