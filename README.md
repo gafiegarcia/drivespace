@@ -1,4 +1,4 @@
-# drivecache
+# drivespace
 
 Monitor, list, and free up the disk space taken by downloaded files from
 Google Drive for desktop and Proton Drive on macOS. (Other cloud providers,
@@ -8,7 +8,7 @@ such as Dropbox or OneDrive, are not tested yet — see
 Files there are placeholders until you open one — then the whole file
 downloads and sits on disk until macOS decides to clear it, on its own
 schedule. Finder's "Remove Download" fixes that one selection at a time.
-`drivecache` does it for a whole account.
+`drivespace` does it for a whole account.
 
 **Nothing is ever deleted.** A freed file stays in the cloud and downloads
 again the next time you open it.
@@ -16,7 +16,7 @@ again the next time you open it.
 ## Use it
 
 ```sh
-drivecache
+drivespace
 ```
 
 That's it: it scans your accounts, shows what each is using, and walks you
@@ -25,14 +25,14 @@ through freeing space with the arrow keys.
 For scripts, or if you prefer typing:
 
 ```sh
-drivecache status                     # how much each account is using, by state
-drivecache list  example@gmail.com    # which files, biggest first
-drivecache offline                    # what you chose to keep offline, by folder
-drivecache free  example@gmail.com    # free that account's downloads
-drivecache free  --all                # ...every account
-drivecache free  --all --dry-run      # show what would be freed, change nothing
-drivecache free  --all --trash        # only files you already deleted
-drivecache states                     # what the states below mean
+drivespace status                     # how much each account is using, by state
+drivespace list  example@gmail.com    # which files, biggest first
+drivespace offline                    # what you chose to keep offline, by folder
+drivespace free  example@gmail.com    # free that account's downloads
+drivespace free  --all                # ...every account
+drivespace free  --all --dry-run      # show what would be freed, change nothing
+drivespace free  --all --trash        # only files you already deleted
+drivespace states                     # what the states below mean
 ```
 
 The account is any part of its name, so `example` works too. `free` wants an
@@ -43,16 +43,16 @@ question, add `--all-matches`. One match never asks. (`purge` still works as an 
 ## Finding what you kept offline
 
 Files you marked "Make available offline" (Google Drive) or "Make Available
-Offline" (Proton Drive) are never freed. `drivecache offline` lists them,
+Offline" (Proton Drive) are never freed. `drivespace offline` lists them,
 rolled up to the folder where the setting was switched on, biggest first — so
-you can find a forgotten pin deep in a big Drive. drivecache cannot switch
+you can find a forgotten pin deep in a big Drive. drivespace cannot switch
 the setting off (macOS gives outside tools no way to); do that in Finder's
 right-click menu — "Make available online only" in Google Drive, "Online
-Only (Free Up Space)" in Proton Drive — then run `drivecache free`.
+Only (Free Up Space)" in Proton Drive — then run `drivespace free`.
 
 The two apps differ here. Google Drive refuses to free a pinned file even if
 asked (Finder's own "Remove Download" fails on one). Proton Drive does not:
-its menu offers "Online Only" on pinned files too. So on Proton, drivecache's
+its menu offers "Online Only" on pinned files too. So on Proton, drivespace's
 own check is what keeps your pinned files on disk.
 
 ## The states a cloud file can be in
@@ -76,7 +76,7 @@ emptying the Trash in Finder deletes these from the cloud for good.
 
 Google Drive's default **Stream files** mode works as above. In **Mirror
 files** mode every file is an ordinary local file, all the time, by design —
-there is nothing to free. `drivecache` reports a mirrored drive and never
+there is nothing to free. `drivespace` reports a mirrored drive and never
 touches it; switch it to streaming in Google Drive's settings to save space.
 
 ## Why it is safe
@@ -103,7 +103,7 @@ Checked on macOS 27.2. "Verified" means it was run against real files here.
 
 What "experimental" can and cannot go wrong: every service under
 `~/Library/CloudStorage` goes through the same macOS system (File Provider),
-and the only change drivecache makes is macOS's local-only "remove download",
+and the only change drivespace makes is macOS's local-only "remove download",
 gated on macOS confirming the file is uploaded. So the worst case on an
 untested service is a file you wanted kept offline being freed and
 downloading again — not a lost file.
@@ -117,8 +117,13 @@ iCloud Drive is not covered — it lives in `~/Library/Mobile Documents`. Use
 ./build.sh
 ```
 
-Installs `drivecache` to `~/.local/bin`. Needs the Swift compiler (Xcode or
-the Command Line Tools). Uninstall: `rm ~/.local/bin/drivecache`
+Installs `drivespace` to `~/.local/bin`. Needs the Swift compiler (Xcode or
+the Command Line Tools). Uninstall: `rm ~/.local/bin/drivespace`
+
+## Formerly drivecache
+
+Until version 3.0 this tool was called `drivecache`. `./build.sh` removes the
+old command when it installs the new one.
 
 ## License
 

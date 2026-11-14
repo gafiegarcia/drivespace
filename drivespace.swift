@@ -1,4 +1,4 @@
-// drivecache - free up disk space used by cloud-storage files on macOS.
+// drivespace - free up disk space used by cloud-storage files on macOS.
 //
 // Everything under ~/Library/CloudStorage (Google Drive, Proton Drive,
 // OneDrive, Dropbox, Box, ...) is managed by macOS's File Provider system.
@@ -18,7 +18,7 @@
 
 import Foundation
 
-let toolVersion = "2.3"
+let toolVersion = "3.0"
 
 // MARK: - Small utilities
 
@@ -84,7 +84,7 @@ let progress = Progress()
 /// Run `body` over `items` on up to `jobs` threads at once.
 func parallel<T>(_ items: [T], jobs: Int, _ body: @escaping (Int, T) -> Void) {
     guard !items.isEmpty else { return }
-    let queue = DispatchQueue(label: "drivecache.work", attributes: .concurrent)
+    let queue = DispatchQueue(label: "drivespace.work", attributes: .concurrent)
     let group = DispatchGroup()
     let slots = DispatchSemaphore(value: max(1, min(jobs, items.count)))
     for (i, item) in items.enumerated() {
@@ -136,12 +136,12 @@ THE STATES A CLOUD FILE CAN BE IN
 
   online-only    Lives in the cloud. What you see in Finder is a placeholder
                  (cloud icon) that takes no space. Opening it downloads it.
-                 drivecache does not list these: there is nothing to free.
+                 drivespace does not list these: there is nothing to free.
 
   downloaded     A full copy is on this Mac because you (or an app) opened it.
                  It behaves like a normal file. macOS may remove the copy on
                  its own when the disk gets full, but not on any schedule.
-                 -> This is what `drivecache free` turns back into online-only.
+                 -> This is what `drivespace free` turns back into online-only.
 
   kept offline   Downloaded, and you asked for it to stay: "Make available
                  offline" in Google Drive or Proton Drive (or "Keep
@@ -167,7 +167,7 @@ IN TRASH
 MIRRORED GOOGLE DRIVE
   Google Drive has two modes. "Stream files" (the default) works as above.
   "Mirror files" keeps every file on this Mac as an ordinary file, all the
-  time, by design. drivecache reports a mirrored drive but cannot free it -
+  time, by design. drivespace reports a mirrored drive but cannot free it -
   switch it to "Stream files" in Google Drive's settings to save space.
 
 Freeing a file never deletes it. It stays in the cloud and downloads again
@@ -376,11 +376,11 @@ func printOffline(_ a: Account) {
 }
 
 let offlineHint = """
-To free these, switch the setting off yourself - drivecache cannot do it for you:
+To free these, switch the setting off yourself - drivespace cannot do it for you:
   Google Drive   right-click the item in Finder > "Make available online only"
   Proton Drive   right-click the item in Finder > "Online Only (Free Up Space)"
   Other apps     switch off "Keep Downloaded" / "Available offline"
-Then run `drivecache free`.
+Then run `drivespace free`.
 """
 
 let cloudStorage = NSHomeDirectory() + "/Library/CloudStorage"
@@ -654,7 +654,7 @@ func pickAccount(_ accounts: [Account], verb: String, allLabel: String?) -> [Acc
 }
 
 func interactive() {
-    out(bold("drivecache") + dim("  —  see and free up space used by downloaded cloud files"))
+    out(bold("drivespace") + dim("  —  see and free up space used by downloaded cloud files"))
     out(dim("Nothing is ever deleted: freed files stay in the cloud and download again when opened."))
     out()
     var accounts = discoverAccounts()
@@ -728,7 +728,7 @@ func interactive() {
 // MARK: - Command line
 
 let helpText = """
-drivecache \(toolVersion) - monitor, list, and free up the disk space taken by
+drivespace \(toolVersion) - monitor, list, and free up the disk space taken by
 downloaded files from Google Drive for desktop and Proton Drive (macOS)
 
   Cloud files download in full when opened, then sit on disk. This turns
@@ -737,17 +737,17 @@ downloaded files from Google Drive for desktop and Proton Drive (macOS)
   work the same way but are not tested yet.
 
 THE EASY WAY
-  drivecache                     Guided mode: look around and free space with
+  drivespace                     Guided mode: look around and free space with
                                  the arrow keys. Start here.
 
 COMMANDS
-  drivecache status [ACCOUNT]    How much each account is using, by state
-  drivecache list   [ACCOUNT]    Which files, biggest first, with their state
-  drivecache offline [ACCOUNT]   What you chose to keep offline, by folder
-  drivecache free    ACCOUNT     Free the downloaded files of one account
-  drivecache free   --all        ...of every account
-  drivecache accounts            List your accounts
-  drivecache states              What "downloaded", "kept offline" etc. mean
+  drivespace status [ACCOUNT]    How much each account is using, by state
+  drivespace list   [ACCOUNT]    Which files, biggest first, with their state
+  drivespace offline [ACCOUNT]   What you chose to keep offline, by folder
+  drivespace free    ACCOUNT     Free the downloaded files of one account
+  drivespace free   --all        ...of every account
+  drivespace accounts            List your accounts
+  drivespace states              What "downloaded", "kept offline" etc. mean
 
 ACCOUNT
   Any part of an account name: `example` matches example@gmail.com.
@@ -782,7 +782,7 @@ func main() {
         let a = args.removeFirst()
         switch a {
         case "-h", "--help", "help": out(helpText); return
-        case "--version": out("drivecache \(toolVersion)"); return
+        case "--version": out("drivespace \(toolVersion)"); return
         case "-a", "--all": all = true
         case "-n", "--dry-run": dryRun = true
         case "-t", "--trash": trashOnly = true
@@ -791,8 +791,8 @@ func main() {
             guard let v = args.first, let n = Int(v), n > 0 else { die("--jobs needs a positive number", code: 2) }
             jobs = min(n, 64); args.removeFirst()
         default:
-            if a.hasPrefix("-") { die("unknown option: \(a)  (try: drivecache --help)", code: 2) }
-            if cmd.isEmpty { cmd = a } else if pattern.isEmpty { pattern = a } else { die("too many arguments: \(a)  (try: drivecache --help)", code: 2) }
+            if a.hasPrefix("-") { die("unknown option: \(a)  (try: drivespace --help)", code: 2) }
+            if cmd.isEmpty { cmd = a } else if pattern.isEmpty { pattern = a } else { die("too many arguments: \(a)  (try: drivespace --help)", code: 2) }
         }
     }
     if cmd == "purge" { cmd = "free" }
@@ -802,25 +802,25 @@ func main() {
         return
     }
     guard ["accounts", "status", "list", "offline", "free", "states"].contains(cmd) else {
-        die("unknown command: \(cmd)  (try: drivecache --help)", code: 2)
+        die("unknown command: \(cmd)  (try: drivespace --help)", code: 2)
     }
     if cmd == "states" { out(statesText); return }
     if dryRun && cmd != "free" { die("--dry-run only applies to free", code: 2) }
     if trashOnly && cmd != "free" { die("--trash only applies to free", code: 2) }
     if yes && cmd != "free" { die("--all-matches only applies to free", code: 2) }
     if yes && all { die("--all already means every account; --all-matches is for a partial name", code: 2) }
-    if all && !["list", "free"].contains(cmd) { die("drivecache \(cmd) has no --all option", code: 2) }
+    if all && !["list", "free"].contains(cmd) { die("drivespace \(cmd) has no --all option", code: 2) }
     if cmd == "free" {
         if !pattern.isEmpty && all { die("free takes an account or --all, not both", code: 2) }
         if pattern.isEmpty && !all {
             die("""
-                drivecache free needs to know what to free.
+                drivespace free needs to know what to free.
 
-                  drivecache free ACCOUNT     one account, e.g. example@gmail.com
-                  drivecache free --all       every account at once
-                  drivecache                  guided mode
+                  drivespace free ACCOUNT     one account, e.g. example@gmail.com
+                  drivespace free --all       every account at once
+                  drivespace                  guided mode
 
-                Run `drivecache accounts` to see your accounts.
+                Run `drivespace accounts` to see your accounts.
                 """, code: 2)
         }
     }
