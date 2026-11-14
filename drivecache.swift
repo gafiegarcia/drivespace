@@ -654,7 +654,7 @@ func pickAccount(_ accounts: [Account], verb: String, allLabel: String?) -> [Acc
 }
 
 func interactive() {
-    out(bold("drivecache") + dim("  —  get disk space back from your cloud folders"))
+    out(bold("drivecache") + dim("  —  see and free up space used by downloaded cloud files"))
     out(dim("Nothing is ever deleted: freed files stay in the cloud and download again when opened."))
     out()
     var accounts = discoverAccounts()
@@ -728,11 +728,13 @@ func interactive() {
 // MARK: - Command line
 
 let helpText = """
-drivecache \(toolVersion) - get disk space back from your cloud folders (macOS)
+drivecache \(toolVersion) - monitor, list, and free up the disk space taken by
+downloaded files from Google Drive for desktop and Proton Drive (macOS)
 
-  Files in ~/Library/CloudStorage (Google Drive, Proton Drive, OneDrive,
-  Dropbox, …) download in full when opened, then sit on disk. This turns
+  Cloud files download in full when opened, then sit on disk. This turns
   them back into online-only placeholders. Nothing is deleted from the cloud.
+  Other providers in ~/Library/CloudStorage (Dropbox, OneDrive, …) should
+  work the same way but are not tested yet.
 
 THE EASY WAY
   drivecache                     Guided mode: look around and free space with

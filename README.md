@@ -1,7 +1,9 @@
 # drivecache
 
-Get disk space back from Google Drive, Proton Drive and the other cloud
-folders under `~/Library/CloudStorage` on macOS.
+Monitor, list, and free up the disk space taken by downloaded files from
+Google Drive for desktop and Proton Drive on macOS. (Other cloud providers,
+such as Dropbox or OneDrive, are not tested yet — see
+[what is tested](#what-is-tested-and-what-is-experimental).)
 
 Files there are placeholders until you open one — then the whole file
 downloads and sits on disk until macOS decides to clear it, on its own
