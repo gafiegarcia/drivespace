@@ -35,8 +35,8 @@ drivecache states                     # what the states below mean
 
 The account is any part of its name, so `example` works too. `free` wants an
 account or an explicit `--all`, and if your word matches more than one account
-(`gmail` matches every Gmail address) it lists them and asks first; in a
-script, add `--yes` to confirm. (`purge` still works as an alias for `free`.)
+(`gmail` matches every Gmail address) it lists them and asks first. To free every match on purpose, without the
+question, add `--all-matches`. One match never asks. (`purge` still works as an alias for `free`.)
 
 ## Finding what you kept offline
 

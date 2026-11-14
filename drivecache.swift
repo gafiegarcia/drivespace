@@ -755,7 +755,8 @@ OPTIONS
                    free: every account
   -n, --dry-run    free: show what would be freed, change nothing
   -t, --trash      free: only files you already deleted (still in the trash)
-  -y, --yes        free: go ahead even if ACCOUNT matches several accounts
+      --all-matches  free: ACCOUNT may match several accounts; free them all
+                     without asking (one match never asks)
   -j, --jobs N     free: how many files to work on at once (default 32)
   -h, --help       this help
       --version    print the version
@@ -783,7 +784,7 @@ func main() {
         case "-a", "--all": all = true
         case "-n", "--dry-run": dryRun = true
         case "-t", "--trash": trashOnly = true
-        case "-y", "--yes": yes = true
+        case "--all-matches", "-y", "--yes": yes = true   // -y/--yes kept as short aliases
         case "-j", "--jobs":
             guard let v = args.first, let n = Int(v), n > 0 else { die("--jobs needs a positive number", code: 2) }
             jobs = min(n, 64); args.removeFirst()
@@ -804,7 +805,8 @@ func main() {
     if cmd == "states" { out(statesText); return }
     if dryRun && cmd != "free" { die("--dry-run only applies to free", code: 2) }
     if trashOnly && cmd != "free" { die("--trash only applies to free", code: 2) }
-    if yes && cmd != "free" { die("--yes only applies to free", code: 2) }
+    if yes && cmd != "free" { die("--all-matches only applies to free", code: 2) }
+    if yes && all { die("--all already means every account; --all-matches is for a partial name", code: 2) }
     if all && !["list", "free"].contains(cmd) { die("drivecache \(cmd) has no --all option", code: 2) }
     if cmd == "free" {
         if !pattern.isEmpty && all { die("free takes an account or --all, not both", code: 2) }
@@ -867,7 +869,7 @@ func main() {
             out()
             if !dryRun && !yes {
                 guard inIsTTY && outIsTTY else {
-                    die("Not freeing: use one account's full name, --all, or add --yes to confirm.", code: 2)
+                    die("Not freeing: use one account's full name, --all, or add --all-matches to free every match.", code: 2)
                 }
                 guard choose("Free all \(accounts.count) accounts?", [("Yes, free \(human(bytes))", ""), ("No, cancel", "")]) == 0 else {
                     out("Nothing was changed."); return
