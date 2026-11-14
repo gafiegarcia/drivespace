@@ -43,7 +43,10 @@ Files marked "Make available offline" (Google Drive) or "Keep Downloaded"
 rolled up to the folder where the setting was switched on, biggest first — so
 you can find a forgotten pin deep in a big Drive. drivecache cannot switch
 the setting off (macOS gives outside tools no way to); do that in Finder's
-right-click menu, then run `drivecache free`.
+right-click menu ("Make available online only" in Google Drive, untick
+"Keep Downloaded" elsewhere), then run `drivecache free`. Google Drive also
+refuses to free a pinned file itself — even Finder's "Remove Download" fails
+on one — so the setting has to be switched off first either way.
 
 ## The states a cloud file can be in
 

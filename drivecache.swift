@@ -374,7 +374,7 @@ func printOffline(_ a: Account) {
 
 let offlineHint = """
 To free these, switch the setting off yourself - drivecache cannot do it for you:
-  Google Drive   right-click the item in Finder > "Remove offline access"
+  Google Drive   right-click the item in Finder > "Make available online only"
   Proton Drive / Finder   right-click > untick "Keep Downloaded"
 Then run `drivecache free`.
 """
@@ -475,7 +475,10 @@ func free(_ entries: [Entry], jobs: Int) -> FreeResult {
                 // The provider's own reason is nested inside a vague Cocoa error.
                 let ns = error as NSError
                 let why = (ns.userInfo[NSUnderlyingErrorKey] as? NSError)?.localizedDescription ?? ns.localizedDescription
-                failure = "\(e.path): \(why)"
+                // Google Drive refuses to evict a pinned file. If that is why,
+                // it was kept offline after all: report it as such, not as an error.
+                if providerState(e.path) == .keptOffline { changed = true }
+                else { failure = "\(e.path): \(why)" }
             }
         }
         lock.lock()
@@ -497,7 +500,7 @@ func report(_ r: FreeResult) {
     } else {
         out(yellow("Nothing was freed."))
     }
-    if r.changed > 0 { out(yellow("  \(plural(r.changed, "file")) changed while I was working and \(r.changed == 1 ? "was" : "were") left alone.")) }
+    if r.changed > 0 { out(yellow("  \(plural(r.changed, "file")) turned out to be kept offline or changed while I was working, and \(r.changed == 1 ? "was" : "were") left alone.")) }
     if !r.failures.isEmpty {
         out(red("  \(plural(r.failures.count, "file")) could not be freed (the cloud app refused; nothing was harmed):"))
         for f in r.failures.prefix(5) { out("    " + f) }
