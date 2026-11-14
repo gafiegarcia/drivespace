@@ -1,0 +1,41 @@
+Evaluating actions against {
+    fileproviderItems =     (
+                {
+            capabilities = 536870975;
+            contentModificationDate = "2026-01-01 00:00:00 +0000";
+            contentType = "dyn.ah62d4rv4ge80c35f";
+            creationDate = "2026-01-01 00:00:00 +0000";
+            displayName = "sample";
+            documentSize = 14184745;
+            filename = "sample";
+            hasUnresolvedConflicts = 0;
+            inheritedUserInfo =             {
+            };
+            isDownloadRequested = 0;
+            isDownloaded = 1;
+            isDownloading = 0;
+            isExcludedFromSync = 0;
+            isFolder = 0;
+            isKeepDownloaded = 0;
+            isMostRecentVersionDownloaded = 1;
+            isRecursivelyDownloaded = 1;
+            isShared = 0;
+            isSharedByCurrentUser = 0;
+            isSyncPaused = 0;
+            isTrashed = 0;
+            isUploaded = 1;
+            isUploading = 0;
+            itemIdentifier = 1000;
+            parentItemIdentifier = 1000;
+            resolvedUserInfo =             {
+            };
+            typeIdentifier = "dyn.ah62d4rv4ge80c35f";
+            userInfo =             {
+                "inherit_keep_downloaded" = 1;
+                "keep_downloaded" = 0;
+            };
+            versionIdentifier = {length = 0, bytes = 0x};
+        }
+    );
+}
+

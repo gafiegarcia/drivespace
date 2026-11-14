@@ -165,10 +165,10 @@ IN TRASH
   freeing it keeps it in the cloud's trash, restorable as before.
 
 MIRRORED GOOGLE DRIVE
-  Google Drive has two modes. "Stream files" (the default) works as above.
-  "Mirror files" keeps every file on this Mac as an ordinary file, all the
-  time, by design. drivespace reports a mirrored drive but cannot free it -
-  switch it to "Stream files" in Google Drive's settings to save space.
+  Google Drive's "Mirror files" mode keeps all of My Drive on this Mac on
+  purpose, so there is nothing to free there; drivespace mentions it and
+  leaves it alone. Switch to "Stream files" in Google Drive's settings to
+  save that space. Shared drives are always streamed, and are covered.
 
 Freeing a file never deletes it. It stays in the cloud and downloads again
 the next time you open it.

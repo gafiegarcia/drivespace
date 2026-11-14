@@ -1,0 +1,31 @@
+Evaluating actions against {
+    fileproviderItems =     (
+                {
+            capabilities = 536871087;
+            contentModificationDate = "2026-01-01 00:00:00 +0000";
+            contentType = "dyn.ah62d4rv4gk8wakbaea";
+            creationDate = "2026-01-01 00:00:00 +0000";
+            displayName = "sample";
+            documentSize = 8196;
+            filename = "sample";
+            inheritedUserInfo =             {
+            };
+            isDownloaded = 1;
+            isDownloading = 0;
+            isExcludedFromSync = 0;
+            isFolder = 0;
+            isKeepDownloaded = 0;
+            isMostRecentVersionDownloaded = 1;
+            isRecursivelyDownloaded = 1;
+            isShared = 0;
+            isSharedByCurrentUser = 0;
+            isSyncPaused = 0;
+            isTrashed = 0;
+            isUploaded = 0;
+            isUploading = 0;
+            parentItemIdentifier = 1000;
+            typeIdentifier = "dyn.ah62d4rv4gk8wakbaea";
+        }
+    );
+}
+

@@ -74,10 +74,12 @@ emptying the Trash in Finder deletes these from the cloud for good.
 
 ### Google Drive: streaming vs. mirroring
 
-Google Drive's default **Stream files** mode works as above. In **Mirror
-files** mode every file is an ordinary local file, all the time, by design —
-there is nothing to free. `drivespace` reports a mirrored drive and never
-touches it; switch it to streaming in Google Drive's settings to save space.
+drivespace is for **streamed** files: Google Drive's default "Stream files"
+mode, plus shared drives and "Other computers", which Google always streams.
+If you chose **Mirror files**, your My Drive is meant to stay on this Mac in
+full — that is the point of mirroring — so there is nothing for drivespace
+to free there. It mentions a mirrored folder and leaves it alone; switching
+it to "Stream files" in Google Drive's settings is how to save that space.
 
 ## Why it is safe
 
@@ -98,7 +100,7 @@ Checked on macOS 27.2. "Verified" means it was run against real files here.
 | --- | --- | --- | --- | --- |
 | Google Drive — Stream files | verified | verified | verified on a pinned file and a pinned folder | **Stable** |
 | Proton Drive | verified | verified | verified on a pinned file and a pinned folder | **Stable** |
-| Google Drive — Mirror files | untested | nothing to free by design | — | **Experimental** (detect and leave alone) |
+| Google Drive — Mirror files (My Drive) | — | — | — | **Out of scope**: kept local by your choice; reported and left alone |
 | OneDrive, Dropbox, Box, others | untested | untested | not recognised | **Experimental** |
 
 What "experimental" can and cannot go wrong: every service under
