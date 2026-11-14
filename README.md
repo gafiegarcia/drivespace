@@ -29,6 +29,7 @@ drivecache offline                    # what you chose to keep offline, by folde
 drivecache free  example@gmail.com    # free that account's downloads
 drivecache free  --all                # ...every account
 drivecache free  --all --dry-run      # show what would be freed, change nothing
+drivecache free  --all --trash        # only files you already deleted
 drivecache states                     # what the states below mean
 ```
 
@@ -53,6 +54,13 @@ right-click menu, then run `drivecache free`.
 | **kept offline** | Downloaded, and you asked for it to stay: Google Drive's "Make available offline", Finder / Proton Drive's "Keep Downloaded" — on the file or a folder above it. | Left alone. |
 | **not synced** | The cloud doesn't have this version yet (uploading, offline, or never uploaded). This copy may be the only one. | Left alone. |
 | **downloading** / **unknown** | Mid-download, or macOS wouldn't say. | Left alone. |
+
+Each of these can also be **in trash**: a file you deleted from a cloud
+folder goes to that account's own trash (the one on the provider's website),
+not your Mac's. Finder hides that folder and shows its files inside the
+Dock's Trash instead. Its downloaded copy still takes space until freed;
+freeing it leaves it in the cloud's trash, still restorable. Note that
+emptying the Trash in Finder deletes these from the cloud for good.
 
 ### Google Drive: streaming vs. mirroring
 

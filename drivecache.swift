@@ -18,7 +18,7 @@
 
 import Foundation
 
-let toolVersion = "2.1"
+let toolVersion = "2.2"
 
 // MARK: - Small utilities
 
@@ -156,6 +156,14 @@ THE STATES A CLOUD FILE CAN BE IN
   downloading    A download is in progress right now.   -> Left alone.
   unknown        macOS would not say what state it is in. -> Left alone.
 
+IN TRASH
+  A file you deleted from a cloud folder goes to that account's own trash
+  (the same trash as on the provider's website), not your Mac's. Finder
+  shows it inside the Dock's Trash, mixed with your Mac's trashed files.
+  "Put Back" restores it; emptying the Trash deletes it from the cloud for
+  good. Its downloaded copy still uses space here until it is freed -
+  freeing it keeps it in the cloud's trash, restorable as before.
+
 MIRRORED GOOGLE DRIVE
   Google Drive has two modes. "Stream files" (the default) works as above.
   "Mirror files" keeps every file on this Mac as an ordinary file, all the
@@ -170,6 +178,7 @@ struct Entry {
     let path: String
     let bytes: Int64
     var state: FileState
+    var inTrash = false   // already deleted, waiting in the provider's trash
 }
 
 final class Account {
@@ -224,8 +233,8 @@ func hasXattr(_ path: String, prefix: String) -> Bool {
 /// Placeholders report their full size but allocate nothing, so st_blocks is
 /// the honest number. Online-only folders are skipped whole: nothing inside
 /// one can be downloaded, and listing it would make the provider fetch it.
-func walk(_ root: String) -> (files: [(path: String, bytes: Int64, localOnly: Bool)], unreadable: Int) {
-    var files: [(String, Int64, Bool)] = []
+func walk(_ root: String) -> (files: [(path: String, bytes: Int64, localOnly: Bool, inTrash: Bool)], unreadable: Int) {
+    var files: [(String, Int64, Bool, Bool)] = []
     var unreadable = 0
     guard let cRoot = strdup(root) else { return ([], 1) }
     defer { free(cRoot) }
@@ -233,6 +242,7 @@ func walk(_ root: String) -> (files: [(path: String, bytes: Int64, localOnly: Bo
     guard let fts = fts_open(&argv, FTS_PHYSICAL | FTS_NOCHDIR, nil) else { return ([], 1) }
     defer { fts_close(fts) }
     var localTrash: String? = nil   // a trash the provider does not sync: local files only
+    var trash: String? = nil        // the account's trash (Finder shows it inside the Dock's Trash)
     while let ent = fts_read(fts) {
         let info = Int32(ent.pointee.fts_info)
         switch info {
@@ -241,6 +251,7 @@ func walk(_ root: String) -> (files: [(path: String, bytes: Int64, localOnly: Bo
             if st.pointee.st_flags & SF_DATALESS_BIT != 0 { fts_set(fts, ent, FTS_SKIP); continue }
             if ent.pointee.fts_level == 1 {
                 let p = String(cString: ent.pointee.fts_path)
+                if p.hasSuffix("/.Trash"), hasXattr(p, prefix: "com.apple.fileprovider.trash") { trash = p + "/" }
                 if p.hasSuffix("/.Trash"), hasXattr(p, prefix: "com.apple.fileprovider.unsynced-trash") { localTrash = p + "/" }
             }
         case FTS_F:
@@ -249,7 +260,8 @@ func walk(_ root: String) -> (files: [(path: String, bytes: Int64, localOnly: Bo
             let p = String(cString: ent.pointee.fts_path)
             if p.hasSuffix("/.DS_Store") { continue }
             let local = localTrash.map { p.hasPrefix($0) } ?? false
-            files.append((p, Int64(st.pointee.st_blocks) * 512, local))
+            let trashed = trash.map { p.hasPrefix($0) } ?? false
+            files.append((p, Int64(st.pointee.st_blocks) * 512, local, trashed))
         case FTS_DNR, FTS_ERR, FTS_NS:
             unreadable += 1
         default:
@@ -406,7 +418,7 @@ func scan(_ accounts: [Account], checkJobs: Int = 16) {
     parallel(live, jobs: 8) { _, a in
         let r = walk(a.dir)
         a.unreadable = r.unreadable
-        a.entries = r.files.map { Entry(path: $0.path, bytes: $0.bytes, state: $0.localOnly ? .notSynced : .unknown) }
+        a.entries = r.files.map { Entry(path: $0.path, bytes: $0.bytes, state: $0.localOnly ? .notSynced : .unknown, inTrash: $0.inTrash) }
         // Top-level symlinks inside an account (a mirrored "My Drive") are not followed.
         if let kids = try? FileManager.default.contentsOfDirectory(atPath: a.dir) {
             for k in kids {
@@ -506,6 +518,12 @@ func printOverview(_ accounts: [Account]) {
             guard t.count > 0 else { continue }
             any = true
             out("  " + s.tint(padLeft(human(t.bytes), 10)) + "  " + padRight(s.summary, 24) + dim(plural(t.count, "file")))
+            if s == .downloaded {
+                let tr = a.entries.filter { $0.state == .downloaded && $0.inTrash }
+                if !tr.isEmpty {
+                    out(dim("  " + padLeft(human(tr.reduce(0) { $0 + $1.bytes }), 10) + "    of which already deleted (in the trash)"))
+                }
+            }
         }
         if !any { out("  " + dim("nothing downloaded — it is all online-only")) }
         if a.unreadable > 0 { out("  " + dim("(\(plural(a.unreadable, "folder")) could not be read and \(a.unreadable == 1 ? "was" : "were") skipped)")) }
@@ -525,7 +543,8 @@ func printList(_ a: Account, limit: Int?) {
     let shown = limit.map { min($0, a.entries.count) } ?? a.entries.count
     let room = terminalWidth() - 30
     for e in a.entries.prefix(shown) {
-        out("  " + padLeft(human(e.bytes), 10) + "  " + e.state.tint(padRight(e.state.label, 13)) + " " + squeeze(a.relative(e.path), room))
+        let tag = e.inTrash ? "  · in trash" : ""
+        out("  " + padLeft(human(e.bytes), 10) + "  " + e.state.tint(padRight(e.state.label, 13)) + " " + squeeze(a.relative(e.path), room - tag.count) + dim(tag))
     }
     if shown < a.entries.count { out(dim("  … and \(plural(a.entries.count - shown, "smaller file"))  (--all shows every one)")) }
     out()
@@ -648,17 +667,30 @@ func interactive() {
         switch choice {
         case 0:
             guard let picked = pickAccount(accounts, verb: "free up", allLabel: "All of them") else { continue }
-            let todo = picked.flatMap { a in a.entries.filter { $0.state == .downloaded } }
-            let bytes = todo.reduce(Int64(0)) { $0 + $1.bytes }
+            var todo = picked.flatMap { a in a.entries.filter { $0.state == .downloaded } }
             if todo.isEmpty { out("Nothing to free there. Anything still on disk is kept offline or not synced yet.\n"); continue }
-            let held = picked.reduce(0) { $0 + $1.entries.count } - todo.count
+            let trashed = todo.filter { $0.inTrash }
+            if !trashed.isEmpty && trashed.count < todo.count {
+                let all = todo.reduce(Int64(0)) { $0 + $1.bytes }, tb = trashed.reduce(Int64(0)) { $0 + $1.bytes }
+                guard let which = choose("Which files?", [
+                    ("Everything that can be freed", "\(human(all)), \(plural(todo.count, "file"))"),
+                    ("Only files I already deleted", "\(human(tb)), \(plural(trashed.count, "file")) in the trash"),
+                ]) else { continue }
+                if which == 1 { todo = trashed }
+            }
+            let bytes = todo.reduce(Int64(0)) { $0 + $1.bytes }
+            let held = picked.reduce(0) { $0 + $1.entries.filter { $0.state != .downloaded }.count }
             out("This removes the downloaded copy of \(bold(plural(todo.count, "file"))) (\(bold(human(bytes)))).")
             out("They stay in the cloud and download again when you open them.")
             if held > 0 { out(dim("\(plural(held, "file")) kept offline or not synced yet will be left alone.")) }
             out()
             let go = choose("Go ahead?", [("Yes, free \(human(bytes))", ""), ("Show me the files first", ""), ("No, go back", "")])
             if go == 1 {
-                for a in picked { printList(a, limit: 25) }
+                let chosen = Set(todo.map { $0.path })
+                let room = terminalWidth() - 16
+                for e in todo.prefix(40) { out("  " + padLeft(human(e.bytes), 10) + "  " + squeeze(picked.first { e.path.hasPrefix($0.dir + "/") }?.relative(e.path) ?? e.path, room)) }
+                if chosen.count > 40 { out(dim("  … and \(plural(chosen.count - 40, "smaller file"))")) }
+                out()
                 guard choose("Free these now?", [("Yes, free \(human(bytes))", ""), ("No, go back", "")]) == 0 else { continue }
             } else if go != 0 { continue }
             report(free(todo, jobs: 32))
@@ -714,6 +746,7 @@ OPTIONS
   -a, --all        list: show every file (default: the 40 biggest)
                    free: every account
   -n, --dry-run    free: show what would be freed, change nothing
+  -t, --trash      free: only files you already deleted (still in the trash)
   -j, --jobs N     free: how many files to work on at once (default 32)
   -h, --help       this help
       --version    print the version
@@ -730,7 +763,7 @@ func main() {
     // Rule 3: this process must never cause a download.
     _ = setiopolicy_np(3 /* IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES */, 0 /* process */, 1 /* off */)
 
-    var cmd = "", pattern = "", all = false, dryRun = false, jobs = 32
+    var cmd = "", pattern = "", all = false, dryRun = false, trashOnly = false, jobs = 32
     var args = Array(CommandLine.arguments.dropFirst())
     while !args.isEmpty {
         let a = args.removeFirst()
@@ -739,6 +772,7 @@ func main() {
         case "--version": out("drivecache \(toolVersion)"); return
         case "-a", "--all": all = true
         case "-n", "--dry-run": dryRun = true
+        case "-t", "--trash": trashOnly = true
         case "-j", "--jobs":
             guard let v = args.first, let n = Int(v), n > 0 else { die("--jobs needs a positive number", code: 2) }
             jobs = min(n, 64); args.removeFirst()
@@ -758,6 +792,7 @@ func main() {
     }
     if cmd == "states" { out(statesText); return }
     if dryRun && cmd != "free" { die("--dry-run only applies to free", code: 2) }
+    if trashOnly && cmd != "free" { die("--trash only applies to free", code: 2) }
     if all && !["list", "free"].contains(cmd) { die("drivecache \(cmd) has no --all option", code: 2) }
     if cmd == "free" {
         if !pattern.isEmpty && all { die("free takes an account or --all, not both", code: 2) }
@@ -802,17 +837,15 @@ func main() {
         if accounts.contains(where: { $0.total(.keptOffline).count > 0 }) { out(offlineHint) }
     case "free":
         scan(accounts)
-        let todo = accounts.flatMap { a in a.entries.filter { $0.state == .downloaded } }
-        let held = accounts.reduce(0) { $0 + $1.entries.count } - todo.count
+        let todo = accounts.flatMap { a in a.entries.filter { $0.state == .downloaded && (!trashOnly || $0.inTrash) } }
+        let held = accounts.reduce(0) { $0 + $1.entries.filter { $0.state != .downloaded }.count }
         let bytes = todo.reduce(Int64(0)) { $0 + $1.bytes }
         if todo.isEmpty {
             out("Nothing to free." + (held > 0 ? " (\(plural(held, "file")) on disk kept offline or not synced yet — left alone.)" : ""))
             return
         }
         if dryRun {
-            for a in accounts {
-                for e in a.entries where e.state == .downloaded { out(padLeft(human(e.bytes), 10) + "  " + e.path) }
-            }
+            for e in todo { out(padLeft(human(e.bytes), 10) + "  " + e.path) }
             out("Would free \(human(bytes)) from \(plural(todo.count, "file")). Nothing was changed.")
             return
         }
