@@ -18,7 +18,7 @@
 
 import Foundation
 
-let toolVersion = "2.0"
+let toolVersion = "2.1"
 
 // MARK: - Small utilities
 
@@ -203,7 +203,8 @@ final class Account {
         return (b, c)
     }
     func relative(_ path: String) -> String {
-        path.hasPrefix(dir + "/") ? String(path.dropFirst(dir.count + 1)) : path
+        let rel = path.hasPrefix(dir + "/") ? String(path.dropFirst(dir.count + 1)) : path
+        return String(rel.map { $0.isNewline || $0 == "\t" ? " " : $0 })
     }
 }
 
@@ -278,7 +279,11 @@ func quickState(_ path: String) -> FileState? {
 ///   macOS / Finder  isKeepDownloaded = 1
 ///   Google Drive    ACTION_UNPIN = 1   (the menu offers "remove offline access")
 ///   Proton Drive    keep_downloaded = 1 / inherit_keep_downloaded = 1
-func providerState(_ path: String) -> FileState {
+let pinMarkers = ["isKeepDownloaded = 1;", "ACTION_UNPIN\" = 1;", "ACTION_UNPIN = 1;",
+                  "keep_downloaded\" = 1;", "keep_downloaded = 1;"]   // also matches inherit_keep_downloaded
+
+/// The provider's description of one file or folder, or nil if it would not say.
+func evaluate(_ path: String) -> String? {
     let p = Process()
     p.executableURL = URL(fileURLWithPath: "/usr/bin/fileproviderctl")
     p.arguments = ["evaluate", path]
@@ -286,24 +291,79 @@ func providerState(_ path: String) -> FileState {
     p.standardOutput = pipe
     p.standardError = FileHandle.nullDevice
     p.standardInput = FileHandle.nullDevice
-    do { try p.run() } catch { return .unknown }
+    do { try p.run() } catch { return nil }
     let killer = DispatchWorkItem { if p.isRunning { p.terminate() } }
     DispatchQueue.global().asyncAfter(deadline: .now() + 15, execute: killer)
     let data = pipe.fileHandleForReading.readDataToEndOfFile()
     p.waitUntilExit()
     killer.cancel()
-    guard p.terminationStatus == 0, var text = String(data: data, encoding: .utf8) else { return .unknown }
+    guard p.terminationStatus == 0, var text = String(data: data, encoding: .utf8) else { return nil }
     if let r = text.range(of: "\nActions:") { text = String(text[..<r.lowerBound]) }
+    return text
+}
+
+func providerState(_ path: String) -> FileState {
+    guard let text = evaluate(path) else { return .unknown }
     func has(_ s: String) -> Bool { text.contains(s) }
     if has("isUploaded = 0;") || has("isUploading = 1;") { return .notSynced }
     guard has("isUploaded = 1;") else { return .unknown }
     if has("isDownloading = 1;") { return .busy }
-    for marker in ["isKeepDownloaded = 1;", "ACTION_UNPIN\" = 1;", "ACTION_UNPIN = 1;",
-                   "keep_downloaded\" = 1;", "keep_downloaded = 1;"] where has(marker) {
-        return .keptOffline          // "keep_downloaded" also matches inherit_keep_downloaded
-    }
+    if pinMarkers.contains(where: has) { return .keptOffline }
     return .downloaded
 }
+
+/// Where the "keep offline" setting was most likely switched on: for each
+/// kept-offline file, the highest folder above it that is itself kept offline
+/// (or the file, when no folder is). That is the item to un-tick in Finder.
+func offlineRoots(_ a: Account) -> [(path: String, bytes: Int64, files: Int, isFolder: Bool)] {
+    let kept = a.entries.filter { $0.state == .keptOffline }
+    guard !kept.isEmpty else { return [] }
+    var pinned: [String: Bool] = [:]          // folder -> is it kept offline?
+    let lock = NSLock()
+    func ancestors(_ path: String) -> [String] {   // nearest first, account folder excluded
+        var out: [String] = [], d = (path as NSString).deletingLastPathComponent
+        while d.count > a.dir.count, d.hasPrefix(a.dir + "/") { out.append(d); d = (d as NSString).deletingLastPathComponent }
+        return out
+    }
+    // Climb level by level, asking only about folders whose child was kept offline.
+    var frontier = Set(kept.compactMap { ancestors($0.path).first })
+    while !frontier.isEmpty {
+        let ask = Array(frontier.filter { pinned[$0] == nil })
+        parallel(ask, jobs: 16) { _, d in
+            let yes = evaluate(d).map { t in pinMarkers.contains { t.contains($0) } } ?? false
+            lock.lock(); pinned[d] = yes; lock.unlock()
+        }
+        frontier = Set(ask.filter { pinned[$0] == true }.compactMap { ancestors($0 + "/x").dropFirst().first })
+    }
+    var roots: [String: (Int64, Int, Bool)] = [:]
+    for e in kept {
+        var root = e.path, isFolder = false
+        for d in ancestors(e.path) { if pinned[d] == true { root = d; isFolder = true } else { break } }
+        let cur = roots[root] ?? (0, 0, isFolder)
+        roots[root] = (cur.0 + e.bytes, cur.1 + 1, isFolder)
+    }
+    return roots.map { ($0.key, $0.value.0, $0.value.1, $0.value.2) }.sorted { $0.1 > $1.1 }
+}
+
+func printOffline(_ a: Account) {
+    let roots = offlineRoots(a)
+    let total = a.total(.keptOffline)
+    out(bold(a.title) + dim("  —  \(human(total.bytes)) kept offline in \(plural(total.count, "file"))"))
+    if roots.isEmpty { out("  " + dim("nothing is kept offline")); out(); return }
+    let room = terminalWidth() - 34
+    for r in roots {
+        let kind = r.isFolder ? "folder, \(plural(r.files, "file"))" : "file"
+        out("  " + cyan(padLeft(human(r.bytes), 10)) + "  " + squeeze(a.relative(r.path) + (r.isFolder ? "/" : ""), room) + dim("  (\(kind))"))
+    }
+    out()
+}
+
+let offlineHint = """
+To free these, switch the setting off yourself - drivecache cannot do it for you:
+  Google Drive   right-click the item in Finder > "Remove offline access"
+  Proton Drive / Finder   right-click > untick "Keep Downloaded"
+Then run `drivecache free`.
+"""
 
 let cloudStorage = NSHomeDirectory() + "/Library/CloudStorage"
 
@@ -579,6 +639,7 @@ func interactive() {
         let menu: [(label: String, hint: String)] = [
             ("Free up space", freeable > 0 ? "up to \(human(freeable))" : "nothing to free right now"),
             ("See which files are taking space", ""),
+            ("See what is kept offline on purpose", "and where to switch it off"),
             ("Explain the words used here", "downloaded, kept offline, …"),
             ("Check again", "re-scan your accounts"),
             ("Quit", ""),
@@ -608,8 +669,13 @@ func interactive() {
             if picked.isEmpty { out("Nothing is downloaded on any account.\n") }
             for a in picked { printList(a, limit: 25) }
         case 2:
-            out(statesText); out()
+            let withKept = accounts.filter { $0.total(.keptOffline).count > 0 }
+            if withKept.isEmpty { out("Nothing is kept offline on purpose right now.\n"); continue }
+            for a in withKept { printOffline(a) }
+            out(dim(offlineHint)); out()
         case 3:
+            out(statesText); out()
+        case 4:
             accounts = discoverAccounts()
             scan(accounts)
             printOverview(accounts)
@@ -635,6 +701,7 @@ THE EASY WAY
 COMMANDS
   drivecache status [ACCOUNT]    How much each account is using, by state
   drivecache list   [ACCOUNT]    Which files, biggest first, with their state
+  drivecache offline [ACCOUNT]   What you chose to keep offline, by folder
   drivecache free    ACCOUNT     Free the downloaded files of one account
   drivecache free   --all        ...of every account
   drivecache accounts            List your accounts
@@ -686,7 +753,7 @@ func main() {
         if inIsTTY && outIsTTY { interactive() } else { out(helpText) }
         return
     }
-    guard ["accounts", "status", "list", "free", "states"].contains(cmd) else {
+    guard ["accounts", "status", "list", "offline", "free", "states"].contains(cmd) else {
         die("unknown command: \(cmd)  (try: drivecache --help)", code: 2)
     }
     if cmd == "states" { out(statesText); return }
@@ -729,6 +796,10 @@ func main() {
     case "list":
         scan(accounts)
         for a in accounts { printList(a, limit: all ? nil : 40) }
+    case "offline":
+        scan(accounts)
+        for a in accounts where a.mirrorTarget == nil || !a.entries.isEmpty { printOffline(a) }
+        if accounts.contains(where: { $0.total(.keptOffline).count > 0 }) { out(offlineHint) }
     case "free":
         scan(accounts)
         let todo = accounts.flatMap { a in a.entries.filter { $0.state == .downloaded } }

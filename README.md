@@ -25,6 +25,7 @@ For scripts, or if you prefer typing:
 ```sh
 drivecache status                     # how much each account is using, by state
 drivecache list  example@gmail.com    # which files, biggest first
+drivecache offline                    # what you chose to keep offline, by folder
 drivecache free  example@gmail.com    # free that account's downloads
 drivecache free  --all                # ...every account
 drivecache free  --all --dry-run      # show what would be freed, change nothing
@@ -33,6 +34,15 @@ drivecache states                     # what the states below mean
 
 The account is any part of its name, so `example` works too. `free` wants an
 account or an explicit `--all`. (`purge` still works as an alias for `free`.)
+
+## Finding what you kept offline
+
+Files marked "Make available offline" (Google Drive) or "Keep Downloaded"
+(Finder, Proton Drive) are never freed. `drivecache offline` lists them,
+rolled up to the folder where the setting was switched on, biggest first — so
+you can find a forgotten pin deep in a big Drive. drivecache cannot switch
+the setting off (macOS gives outside tools no way to); do that in Finder's
+right-click menu, then run `drivecache free`.
 
 ## The states a cloud file can be in
 
@@ -62,14 +72,23 @@ touches it; switch it to streaming in Google Drive's settings to save space.
   itself, and it skips online-only folders instead of listing them.
 - If the cloud app refuses to release a file, you are told, and nothing happens.
 
-## Providers
+## What is tested, and what is experimental
 
-Anything under `~/Library/CloudStorage` uses the same macOS system (File
-Provider), so the upload/download checks apply to all of them. Tested on
-Google Drive (streaming) and Proton Drive. The "kept offline" marker is
-provider-specific and is recognised for Finder, Google Drive and Proton
-Drive; on other providers (OneDrive, Dropbox, Box…) a file pinned in the
-provider's own menu may be freed and then simply downloaded again by the app.
+Checked on macOS 27.2. "Verified" means it was run against real files here.
+
+| Service | Scan + states | `free` | "Kept offline" detection | Status |
+| --- | --- | --- | --- | --- |
+| Google Drive — Stream files | verified | verified | written from Google's own menu rules, not yet seen on a real pinned file | **Stable**, except kept-offline: experimental |
+| Proton Drive | verified | not yet run on a real file | written from Proton's own menu rules, not yet seen on a real pinned file | **Experimental** |
+| Google Drive — Mirror files | untested | nothing to free by design | — | **Experimental** (detect and leave alone) |
+| OneDrive, Dropbox, Box, others | untested | untested | not recognised | **Experimental** |
+
+What "experimental" can and cannot go wrong: every service under
+`~/Library/CloudStorage` goes through the same macOS system (File Provider),
+and the only change drivecache makes is macOS's local-only "remove download",
+gated on macOS confirming the file is uploaded. So the worst case on an
+untested service is a file you wanted kept offline being freed and
+downloading again — not a lost file.
 
 iCloud Drive is not covered — it lives in `~/Library/Mobile Documents`. Use
 [icloud-tools](https://github.com/icanhasjonas/icloud-tools) for that.
