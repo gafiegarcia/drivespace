@@ -113,6 +113,22 @@ downloading again — not a lost file.
 iCloud Drive is not covered — it lives in `~/Library/Mobile Documents`. Use
 [icloud-tools](https://github.com/icanhasjonas/icloud-tools) for that.
 
+## Similar tools
+
+As of November 2026, nothing else we found is free, open source, aware of
+each provider's "keep offline" setting, and covers Proton Drive.
+
+| Tool | What it is | Notes |
+| --- | --- | --- |
+| Finder's "Remove Download" | Built into macOS | A selection at a time; no overview of what is using space. |
+| [Flint — Cloud Cleaner](https://github.com/oleksiimazurenko/flint-releases) | Paid Mac app (one-time license) | iCloud, Google Drive, OneDrive, Dropbox; one-click free-up, storage treemap. |
+| [CleanMyMac Cloud Cleanup](https://macpaw.com/support/cleanmymac/knowledgebase/cloud-cleanup) | Part of a paid subscription | "Unsync" removes local copies; iCloud, Google Drive, OneDrive, Dropbox. |
+| [DaisyDisk](https://daisydiskapp.com) | Paid disk analyzer | Shows what uses space; not a bulk free-up tool. |
+| [icloud-tools](https://github.com/icanhasjonas/icloud-tools) | Open-source CLI | iCloud Drive only — use it alongside drivespace. |
+
+Details for the paid apps come from their makers' pages; how they treat
+files you kept offline is not documented there.
+
 ## Install
 
 ```sh

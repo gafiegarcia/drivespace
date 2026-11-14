@@ -52,6 +52,21 @@ Every downloaded file that passes the quick check costs one
 ### T6 — Releases
 Tag versions and keep a short CHANGELOG, so users can see what changed.
 
+### T7 — Space by folder (idea from Flint's treemap)
+`drivespace status --folders` (or in `list`): the biggest folders by
+downloaded size, so people see which project is using space before freeing.
+Pairs with T2.
+
+### T8 — Look at NSFileProviderManager eviction
+An open-source Mac cleaner (shinyMac, "Cloud Cleanup" pull request) reportedly
+asks NSFileProviderManager to evict first and falls back to
+evictUbiquitousItem. Check whether that works from a plain CLI and gives
+clearer refusals; adopt only if it keeps the safety rules intact.
+
+### T9 — Free a file once it is closed (idea from molt, iCloud-only)
+An opt-in mode that frees a downloaded file some time after it is closed.
+Only after T1–T3; same caution as scheduled freeing.
+
 ## Not doing (and why)
 - Testing Google "Mirror files": out of scope (mirrored My Drive is local by
   the user's choice), and testing it would download a whole drive.
