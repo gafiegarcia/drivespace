@@ -1,9 +1,8 @@
 # drivespace — task list
 
-Maintained by Claude (the project's owner); Gaf is the first user and gives
-feedback. Pick the top unblocked task, do it, move it to Done with the date
-and commit hash. Keep entries self-contained: a fresh session should be able
-to start from here.
+Pick the top unblocked task, do it, and move it to Done with the date and
+commit hash. Keep entries self-contained: someone starting fresh should be
+able to pick up from here.
 
 ## Now
 
@@ -25,15 +24,15 @@ only checked by hand today. Do this before T2/T3, which touch the same code.
 
 ### T2 — Free one folder
 `drivespace free "My Drive/Projects/2026/Juli"` (or a full path, or a path
-dragged in from Finder). Gaf thinks in project folders, not accounts.
+dragged in from Finder). People think in project folders, not accounts.
 - Resolve relative to each account and to ~/Library/CloudStorage; refuse
   paths outside CloudStorage with a clear message.
 - Guided mode: "Free a folder…" asks for a path (drag-and-drop works in
   Terminal).
 
 ### T3 — Free only files not opened recently
-`drivespace free tester --unused 30d`. Keeps this week's editing footage on
-disk. macOS records last use (`lastUsedDate` in provider output,
+`drivespace free ACCOUNT --unused 30d`. Keeps recently used files on
+disk (e.g. footage being edited this week). macOS records last use (`lastUsedDate` in provider output,
 `com.apple.lastuseddate#PS` xattr); pick the one that is reliable for both
 providers and test it.
 - Guided mode: "Only files I haven't opened in a month".
@@ -41,9 +40,9 @@ providers and test it.
 
 ## Later
 
-### T4 — Easier install (blocked: Gaf's decision)
-Homebrew tap (`brew install gafiegarcia/tap/drivespace`) needs the repo to
-be public. Ask before doing anything.
+### T4 — Easier install
+Homebrew tap (`brew install gafiegarcia/tap/drivespace`), once the repo is
+public. Needs a release tag (T6) to point the formula at.
 
 ### T5 — Scale check
 Every downloaded file that passes the quick check costs one
@@ -51,7 +50,7 @@ Every downloaded file that passes the quick check costs one
 10,000 downloaded files and batch or cache if needed.
 
 ### T6 — Releases
-Tag versions, keep a short CHANGELOG, so Gaf can see what changed.
+Tag versions and keep a short CHANGELOG, so users can see what changed.
 
 ## Not doing (and why)
 - Testing Google "Mirror files": out of scope (mirrored My Drive is local by

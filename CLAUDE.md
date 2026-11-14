@@ -4,15 +4,13 @@ macOS CLI (one Swift file, `drivespace.swift`) that shows and frees the disk
 space taken by downloaded cloud files under ~/Library/CloudStorage.
 
 ## Working here
-- Claude owns this project: decide, build, commit, push to `main`. Gaf is
-  the first user; treat his messages as feedback. Explain results in plain
-  terms (he is learning web dev and does not read Swift).
 - Tasks live in `TODO.md`. Start there, and update it when a task is done.
 - Build and install: `./build.sh` (swiftc → ~/.local/bin/drivespace).
 - Read-only checks are always fine: `drivespace status|list|offline`,
-  `drivespace free ... --dry-run`. Do not run a real `free` on Gaf's files
-  just to test, except on a file he agreed to. Files freed from this session
-  cannot be re-downloaded from the shell (EDEADLK), only by Gaf opening them.
+  `drivespace free ... --dry-run`. Never run a real `free` on someone's files
+  just to test, except on files the owner agreed to. A file freed from an
+  automated shell cannot be re-downloaded from it (EDEADLK); only opening it
+  in Finder or an app brings it back.
 
 ## Safety rules (never weaken)
 1. The only call that changes a file is `evictUbiquitousItem`. Never
