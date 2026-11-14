@@ -95,7 +95,7 @@ Checked on macOS 27.2. "Verified" means it was run against real files here.
 | Service | Scan + states | `free` | "Kept offline" detection | Status |
 | --- | --- | --- | --- | --- |
 | Google Drive — Stream files | verified | verified | verified on a pinned file and a pinned folder | **Stable** |
-| Proton Drive | verified | verified | verified on a pinned file; a pinned folder not yet seen | **Stable** |
+| Proton Drive | verified | verified | verified on a pinned file and a pinned folder | **Stable** |
 | Google Drive — Mirror files | untested | nothing to free by design | — | **Experimental** (detect and leave alone) |
 | OneDrive, Dropbox, Box, others | untested | untested | not recognised | **Experimental** |
 
