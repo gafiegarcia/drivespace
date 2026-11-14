@@ -52,7 +52,7 @@ Every downloaded file that passes the quick check costs one
 ### T6 — Releases
 Tag versions and keep a short CHANGELOG, so users can see what changed.
 
-### T7 — Space by folder (idea from Flint's treemap)
+### T7 — Space by folder
 `drivespace status --folders` (or in `list`): the biggest folders by
 downloaded size, so people see which project is using space before freeing.
 Pairs with T2.
