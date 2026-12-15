@@ -38,6 +38,12 @@ providers and test it.
 - Guided mode: "Only files I haven't opened in a month".
 - `list` could show "last opened" so the choice is visible.
 
+### T10 — Say what is left after freeing
+After a free, if the account still uses space, say why in one line, e.g.
+"14.2 MB is still on this Mac: kept offline on purpose (see option 3)",
+so people don't have to run Free up space again to find out. Gaf walked
+through that loop on 2026-12-16.
+
 ## Later
 
 ### T4 — Easier install
