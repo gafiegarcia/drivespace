@@ -294,8 +294,9 @@ func quickState(_ path: String) -> FileState? {
 ///                   isKeepDownloaded = 0, so this marker is the only signal.
 ///   Proton Drive    keep_downloaded = 1 / inherit_keep_downloaded = 1
 ///                   (seen on macOS 27.2 with isKeepDownloaded = 0, like Google.
-///                   Unlike Google, Proton still allows evicting a pinned file,
-///                   so this check is the only thing protecting it.)
+///                   Proton's own "Online Only" menu item un-pins and frees in
+///                   one step, but asked from outside it refuses to evict a
+///                   pinned file, like Google: tested 2026-12-16.)
 let pinMarkers = ["isKeepDownloaded = 1;", "ACTION_UNPIN\" = 1;", "ACTION_UNPIN = 1;",
                   "keep_downloaded\" = 1;", "keep_downloaded = 1;"]   // also matches inherit_keep_downloaded
 
@@ -479,7 +480,7 @@ func free(_ entries: [Entry], jobs: Int) -> FreeResult {
                 // The provider's own reason is nested inside a vague Cocoa error.
                 let ns = error as NSError
                 let why = (ns.userInfo[NSUnderlyingErrorKey] as? NSError)?.localizedDescription ?? ns.localizedDescription
-                // Google Drive refuses to evict a pinned file. If that is why,
+                // Google Drive and Proton Drive refuse to evict a pinned file. If that is why,
                 // it was kept offline after all: report it as such, not as an error.
                 if providerState(e.path) == .keptOffline { changed = true }
                 else { failure = "\(e.path): \(why)" }
@@ -647,7 +648,11 @@ func pickAccount(_ accounts: [Account], verb: String, allLabel: String?) -> [Acc
     let usable = accounts.filter { !$0.entries.isEmpty }
     if usable.isEmpty { return [] }
     if usable.count == 1 { return usable }
-    var opts = usable.map { (label: $0.title, hint: "\(human($0.total(.downloaded).bytes)) can be freed") }
+    var opts = usable.map { a -> (label: String, hint: String) in
+        let free = a.total(.downloaded).bytes, kept = a.total(.keptOffline).bytes
+        if free > 0 { return (a.title, "\(human(free)) can be freed") }
+        return (a.title, kept > 0 ? "nothing to free (\(human(kept)) kept offline)" : "nothing to free")
+    }
     if let allLabel { opts.append((label: allLabel, hint: "")) }
     guard let i = choose("Which account do you want to \(verb)?", opts) else { return nil }
     return i < usable.count ? [usable[i]] : usable

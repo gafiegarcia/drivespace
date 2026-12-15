@@ -75,6 +75,8 @@ Only after T1–T3; same caution as scheduled freeing.
 - iCloud Drive: icloud-tools already covers it well.
 
 ## Done
+- 2026-12-16 — Tested: Proton refuses to evict a pinned file when asked from
+  outside (like Google); docs corrected. Free menu explains "nothing to free".
 - 2026-11-14 — Rename to drivespace 3.0 (4265714)
 - 2026-11-14 — Verified kept-offline detection for Google and Proton, files
   and folders; Proton `free` verified; samples saved to Tests/fixtures

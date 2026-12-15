@@ -21,8 +21,9 @@ space taken by downloaded cloud files under ~/Library/CloudStorage.
 3. Scanning must never trigger downloads (dataless materialization is off).
 - Neither Google nor Proton sets macOS's `isKeepDownloaded`; their pins are
   `ACTION_UNPIN = 1` (Google) and `keep_downloaded` /
-  `inherit_keep_downloaded` (Proton). Proton allows evicting pinned files,
-  so our check is the only guard there.
+  `inherit_keep_downloaded` (Proton). Both providers also refuse to evict
+  a pinned file themselves (Proton tested 2026-12-16), so that refusal is a
+  second guard behind our check, never a replacement for it.
 
 ## Shell
 - Keep the session's working directory at the repo root: run `cd`s inside

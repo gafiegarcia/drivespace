@@ -51,9 +51,11 @@ right-click menu — "Make available online only" in Google Drive, "Online
 Only (Free Up Space)" in Proton Drive — then run `drivespace free`.
 
 The two apps differ here. Google Drive refuses to free a pinned file even if
-asked (Finder's own "Remove Download" fails on one). Proton Drive does not:
-its menu offers "Online Only" on pinned files too. So on Proton, drivespace's
-own check is what keeps your pinned files on disk.
+asked (Finder's own "Remove Download" fails on one). Proton Drive hides
+Finder's row and offers its own "Online Only (Free Up Space)" instead, which
+is also how you un-pin there; asked by another program, it refuses to free a
+pinned file too. drivespace checks the pin itself before asking, so the
+apps' refusal is a second safety net, not the only one.
 
 ## The states a cloud file can be in
 
