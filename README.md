@@ -18,13 +18,13 @@ again the next time you open it.
 With [Homebrew](https://brew.sh):
 
 ```sh
-brew tap gafiegarcia/drivespace https://github.com/gafiegarcia/drivespace
 brew install gafiegarcia/drivespace/drivespace
 ```
 
 Homebrew builds it from this repo's latest release, in a few seconds. Update
 with `brew upgrade drivespace`; uninstall with `brew uninstall drivespace`.
-The recipe it follows is [Formula/drivespace.rb](Formula/drivespace.rb).
+The recipe it follows lives in
+[gafiegarcia/homebrew-drivespace](https://github.com/gafiegarcia/homebrew-drivespace).
 
 <details>
 <summary>Or build it yourself, without Homebrew</summary>

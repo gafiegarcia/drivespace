@@ -72,10 +72,12 @@ Only after T1–T3; same caution as scheduled freeing.
   unknown npm package is no more trustworthy than an unknown tap.
 
 ## Done
-- 2026-12-16 — T4: Homebrew formula in `Formula/`; this repo is its own tap
-  (kept in one repo by Gaf's choice, so install is `brew tap` + `brew install`,
-  not one line). Each release: update `url` and `sha256` in the formula after
-  tagging. Later, homebrew-core: self-submission needs 90 forks, 90 watchers
+- 2026-12-16 — T4: Homebrew tap in its own repo,
+  github.com/gafiegarcia/homebrew-drivespace (like homebrew-scriber), so the
+  install is one line: `brew install gafiegarcia/drivespace/drivespace`. Gaf
+  first wanted it inside this repo, but that needs an extra `brew tap <url>`
+  line, which he rejected. Each release: update `url` and `sha256` in that
+  repo's Formula/drivespace.rb after tagging. Later, homebrew-core: self-submission needs 90 forks, 90 watchers
   or 225 stars (docs.brew.sh/Package-Acceptance-Policy).
 - 2026-12-16 — T6: first release v3.1.0 with CHANGELOG.md; install steps in
   README made step-by-step; build.sh checks Command Line Tools and PATH.
