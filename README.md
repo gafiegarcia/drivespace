@@ -15,8 +15,22 @@ again the next time you open it.
 
 ## Install
 
-Needs macOS and Apple's free Command Line Tools (they include `git` and the
-Swift compiler). In Terminal:
+With [Homebrew](https://brew.sh):
+
+```sh
+brew tap gafiegarcia/drivespace https://github.com/gafiegarcia/drivespace
+brew install gafiegarcia/drivespace/drivespace
+```
+
+Homebrew builds it from this repo's latest release, in a few seconds. Update
+with `brew upgrade drivespace`; uninstall with `brew uninstall drivespace`.
+The recipe it follows is [Formula/drivespace.rb](Formula/drivespace.rb).
+
+<details>
+<summary>Or build it yourself, without Homebrew</summary>
+
+Needs Apple's free Command Line Tools (they include `git` and the Swift
+compiler). In Terminal:
 
 ```sh
 xcode-select --install    # skip if you already have them
@@ -26,10 +40,11 @@ cd drivespace
 ```
 
 This puts the `drivespace` command in `~/.local/bin`. If that folder is not
-on your PATH yet, `build.sh` prints the one line to add.
+on your PATH yet, `build.sh` prints the one line to add. Update with
+`git pull && ./build.sh` inside the `drivespace` folder; uninstall with
+`rm ~/.local/bin/drivespace`.
 
-- Update: `git pull && ./build.sh` inside the `drivespace` folder
-- Uninstall: `rm ~/.local/bin/drivespace`
+</details>
 
 Releases and what changed in each: [CHANGELOG.md](CHANGELOG.md).
 

@@ -40,14 +40,6 @@ providers and test it.
 
 ## Later
 
-### T4 — Easier install
-Homebrew tap (`brew install gafiegarcia/tap/drivespace`); the repo is public
-since 2026-12-16. Point the formula at a release tag (v3.1.0 is the first). The
-formula builds from the tagged source (no prebuilt binary, so no signing or
-notarizing), and is short enough for anyone to read before trusting it.
-Later, homebrew-core: its notability bar for a self-submission is 90 forks,
-90 watchers or 225 stars (docs.brew.sh/Package-Acceptance-Policy).
-
 ### T5 — Scale check
 Every downloaded file that passes the quick check costs one
 `fileproviderctl` call (~20 ms, 16 at a time). Fine at hundreds; measure at
@@ -80,10 +72,16 @@ Only after T1–T3; same caution as scheduled freeing.
   unknown npm package is no more trustworthy than an unknown tap.
 
 ## Done
+- 2026-12-16 — T4: Homebrew formula in `Formula/`; this repo is its own tap
+  (kept in one repo by Gaf's choice, so install is `brew tap` + `brew install`,
+  not one line). Each release: update `url` and `sha256` in the formula after
+  tagging. Later, homebrew-core: self-submission needs 90 forks, 90 watchers
+  or 225 stars (docs.brew.sh/Package-Acceptance-Policy).
 - 2026-12-16 — T6: first release v3.1.0 with CHANGELOG.md; install steps in
   README made step-by-step; build.sh checks Command Line Tools and PATH.
   For each release: bump `toolVersion`, add a CHANGELOG entry, tag vX.Y.Z,
-  `gh release create` with that entry as notes (source only, no binaries).
+  `gh release create` with that entry as notes (source only, no binaries),
+  then update the Homebrew formula (see T4).
 - 2026-12-16 — T10: after a guided free, say what is still on disk and why
 - 2026-12-16 — Tested: Proton refuses to evict a pinned file when asked from
   outside (like Google); docs corrected. Free menu explains "nothing to free".
