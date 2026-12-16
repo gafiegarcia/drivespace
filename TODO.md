@@ -42,7 +42,7 @@ providers and test it.
 
 ### T4 — Easier install
 Homebrew tap (`brew install gafiegarcia/tap/drivespace`); the repo is public
-since 2026-12-16. Needs a release tag (T6) to point the formula at. The
+since 2026-12-16. Point the formula at a release tag (v3.1.0 is the first). The
 formula builds from the tagged source (no prebuilt binary, so no signing or
 notarizing), and is short enough for anyone to read before trusting it.
 Later, homebrew-core: its notability bar for a self-submission is 90 forks,
@@ -52,9 +52,6 @@ Later, homebrew-core: its notability bar for a self-submission is 90 forks,
 Every downloaded file that passes the quick check costs one
 `fileproviderctl` call (~20 ms, 16 at a time). Fine at hundreds; measure at
 10,000 downloaded files and batch or cache if needed.
-
-### T6 — Releases
-Tag versions and keep a short CHANGELOG, so users can see what changed.
 
 ### T7 — Space by folder
 `drivespace status --folders` (or in `list`): the biggest folders by
@@ -83,6 +80,10 @@ Only after T1–T3; same caution as scheduled freeing.
   unknown npm package is no more trustworthy than an unknown tap.
 
 ## Done
+- 2026-12-16 — T6: first release v3.1.0 with CHANGELOG.md; install steps in
+  README made step-by-step; build.sh checks Command Line Tools and PATH.
+  For each release: bump `toolVersion`, add a CHANGELOG entry, tag vX.Y.Z,
+  `gh release create` with that entry as notes (source only, no binaries).
 - 2026-12-16 — T10: after a guided free, say what is still on disk and why
 - 2026-12-16 — Tested: Proton refuses to evict a pinned file when asked from
   outside (like Google); docs corrected. Free menu explains "nothing to free".

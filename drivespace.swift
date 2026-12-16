@@ -18,7 +18,7 @@
 
 import Foundation
 
-let toolVersion = "3.0"
+let toolVersion = "3.1.0"
 
 // MARK: - Small utilities
 

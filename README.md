@@ -13,6 +13,26 @@ schedule. Finder's "Remove Download" fixes that one selection at a time.
 **Nothing is ever deleted.** A freed file stays in the cloud and downloads
 again the next time you open it.
 
+## Install
+
+Needs macOS and Apple's free Command Line Tools (they include `git` and the
+Swift compiler). In Terminal:
+
+```sh
+xcode-select --install    # skip if you already have them
+git clone https://github.com/gafiegarcia/drivespace.git
+cd drivespace
+./build.sh
+```
+
+This puts the `drivespace` command in `~/.local/bin`. If that folder is not
+on your PATH yet, `build.sh` prints the one line to add.
+
+- Update: `git pull && ./build.sh` inside the `drivespace` folder
+- Uninstall: `rm ~/.local/bin/drivespace`
+
+Releases and what changed in each: [CHANGELOG.md](CHANGELOG.md).
+
 ## Use it
 
 ```sh
@@ -129,15 +149,6 @@ each provider's "keep offline" setting, and covers Proton Drive.
 
 Details for the paid apps come from their makers' pages; how they treat
 files you kept offline is not documented there.
-
-## Install
-
-```sh
-./build.sh
-```
-
-Installs `drivespace` to `~/.local/bin`. Needs the Swift compiler (Xcode or
-the Command Line Tools). Uninstall: `rm ~/.local/bin/drivespace`
 
 ## Formerly drivecache
 
