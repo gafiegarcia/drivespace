@@ -513,6 +513,19 @@ func report(_ r: FreeResult) {
     }
 }
 
+/// After a free: what this account still keeps on disk, and why, so nobody
+/// has to run "Free up space" again to find out. Nil when nothing is left.
+func stillOnDisk(_ a: Account) -> String? {
+    let parts = FileState.allCases.compactMap { s -> String? in
+        let t = a.total(s)
+        return t.count > 0 ? "\(human(t.bytes)) \(s == .downloaded ? "could still be freed" : s.summary)" : nil
+    }
+    guard !parts.isEmpty else { return nil }
+    var line = "Still on this Mac in \(a.title): " + parts.joined(separator: ", ") + "."
+    if a.total(.keptOffline).count > 0 { line += dim(" Choose “See what is kept offline on purpose” to see it.") }
+    return line
+}
+
 // MARK: - Printing
 
 func printOverview(_ accounts: [Account]) {
@@ -709,6 +722,8 @@ func interactive() {
             report(free(todo, jobs: 32))
             out()
             scan(accounts)
+            for a in picked { if let line = stillOnDisk(a) { out(line) } }
+            if picked.contains(where: { stillOnDisk($0) != nil }) { out() }
         case 1:
             guard let picked = pickAccount(accounts, verb: "look at", allLabel: "All of them") else { continue }
             if picked.isEmpty { out("Nothing is downloaded on any account.\n") }

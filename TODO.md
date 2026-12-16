@@ -38,12 +38,6 @@ providers and test it.
 - Guided mode: "Only files I haven't opened in a month".
 - `list` could show "last opened" so the choice is visible.
 
-### T10 — Say what is left after freeing
-After a free, if the account still uses space, say why in one line, e.g.
-"14.2 MB is still on this Mac: kept offline on purpose (see option 3)",
-so people don't have to run Free up space again to find out. Gaf walked
-through that loop on 2026-12-16.
-
 ## Later
 
 ### T4 — Easier install
@@ -81,6 +75,7 @@ Only after T1–T3; same caution as scheduled freeing.
 - iCloud Drive: icloud-tools already covers it well.
 
 ## Done
+- 2026-12-16 — T10: after a guided free, say what is still on disk and why
 - 2026-12-16 — Tested: Proton refuses to evict a pinned file when asked from
   outside (like Google); docs corrected. Free menu explains "nothing to free".
 - 2026-11-14 — Rename to drivespace 3.0 (4265714)
