@@ -41,8 +41,12 @@ providers and test it.
 ## Later
 
 ### T4 — Easier install
-Homebrew tap (`brew install gafiegarcia/tap/drivespace`), once the repo is
-public. Needs a release tag (T6) to point the formula at.
+Homebrew tap (`brew install gafiegarcia/tap/drivespace`); the repo is public
+since 2026-12-16. Needs a release tag (T6) to point the formula at. The
+formula builds from the tagged source (no prebuilt binary, so no signing or
+notarizing), and is short enough for anyone to read before trusting it.
+Later, homebrew-core: its notability bar for a self-submission is 90 forks,
+90 watchers or 225 stars (docs.brew.sh/Package-Acceptance-Policy).
 
 ### T5 — Scale check
 Every downloaded file that passes the quick check costs one
@@ -73,6 +77,10 @@ Only after T1–T3; same caution as scheduled freeing.
 - Freeing on a schedule: only after T1–T3 are solid; a tool that frees on
   its own needs the safety tests first.
 - iCloud Drive: icloud-tools already covers it well.
+- npm / npx (decided 2026-12-16): drivespace is a native macOS program, not
+  JavaScript. Shipping it on npm means bundling a prebuilt binary or
+  compiling at install, and asks Mac users without Node to install it. An
+  unknown npm package is no more trustworthy than an unknown tap.
 
 ## Done
 - 2026-12-16 — T10: after a guided free, say what is still on disk and why
